@@ -60,7 +60,7 @@ button,select,input{font:inherit;color:inherit}
 .r2 select,.r2 input[type=text]{padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .meter{width:110px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--accent) 75%,var(--rec));transition:width .08s}
-.body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 220px 290px;min-height:0}
+.body{flex:1;display:grid;grid-template-columns:245px minmax(0,1fr) 290px;min-height:0}
 .rp{background:var(--bar)}.folders{padding:8px;overflow:auto;flex:1;min-height:200px;display:grid;gap:8px;align-content:start}
 .fc{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 11px;cursor:pointer}
 .fc:hover{border-color:var(--brand)}.fc[aria-selected=true]{border-color:var(--brand);box-shadow:inset 3px 0 var(--brand);background:var(--soft)}
@@ -125,6 +125,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}.toast.on{opacity:1}
 @media (max-width:1000px){.body{grid-template-columns:minmax(0,1fr) 270px}.body .pane:nth-child(2){display:none}}
 @media (max-width:700px){.body{grid-template-columns:minmax(0,1fr);overflow:auto}.rp{border-top:1px solid var(--line)}}
+
+.tree{padding:6px 6px 10px;overflow:auto;flex:1;min-height:200px}
+.tg{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:10px 8px 4px}
+.tn{display:flex;align-items:center;gap:4px;border-radius:7px;padding:2px 4px 2px 2px;cursor:pointer;border:1px solid transparent}
+.tn:hover{background:var(--soft)}.tn[aria-selected=true]{background:var(--soft);border-color:var(--brand);box-shadow:inset 3px 0 var(--brand)}
+.tn button.ch{width:20px;height:24px;border:0;background:none;cursor:pointer;color:var(--mut);font-size:11px}
+.tn .sp{width:20px}.tn .lb{flex:1;padding:5px 2px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn.sub .lb{font-weight:500}.tn .cnt{grid-row:auto;grid-column:auto}
+.tn.vs .lb::after{content:" ↗";color:var(--brand)}
+.tn.work .lb{color:var(--rec)}
+.tn.flash{animation:fl 1.6s ease 1}@keyframes fl{0%,60%{background:#fff3b0}100%{background:transparent}}
+.tpath{font:11px ui-monospace,Consolas,monospace;color:var(--mut);padding:2px 10px 8px}
+.rdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-right:5px;animation:bl 1s infinite}@keyframes bl{50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -173,7 +186,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="pb" id="pNext" title="Ďalšia značka">⏩︎</button>
         <button class="pb" id="pEnd" title="Na koniec">⏭</button>
         <button class="pb rec" id="pRec" title="Nahrávať" hidden>●</button>
-        <button class="pb" id="pStop" title="Stop" hidden>■</button>
+        <button class="tb" id="pStop" title="Finish dictation: uloží diktát do zvoleného priečinka" hidden style="background:var(--ok);color:#fff;border-color:var(--ok);margin-left:6px">■ Ukončiť diktát</button>
       </div>
       <div class="seek"><div class="ticks" id="ticks"></div><input type="range" id="seek" min="0" max="100" value="0" aria-label="Poloha"></div>
       <div class="time" id="time">00:00:00 / 00:00:00</div>
@@ -182,6 +195,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <label>Priorita <select id="prio"><option>Normálna</option><option>Statim (!)</option></select></label>
       <label>Komentár <input type="text" id="cmt" size="22" placeholder="Pokyn pre prepis"></label>
       <label>Rýchlosť <select id="speed"><option value="0.7">0,7×</option><option value="1" selected>1,0×</option><option value="1.3">1,3×</option><option value="1.6">1,6×</option><option value="2">2,0×</option></select></label>
+      <label>Po ukončení uložiť do <select id="saveTo"><option value="A">Priečinok A</option><option value="B">Priečinok B</option><option value="Prepis">Na prepis · Via.Scripta</option></select></label>
+      <label id="recModeL" hidden>Nahrávanie <select id="recMode"><option>Prepísať od pozície</option><option>Vložiť na pozíciu</option><option>Pripojiť na koniec</option></select></label>
       <label><input type="checkbox" id="nc" checked> Potlačenie šumu</label>
       <label>Tón <select><option>Neutrálny</option><option>Jasný</option><option>Hlboký</option></select></label>
       <label>Hlasitosť <input type="range" min="0" max="100" value="70" aria-label="Hlasitosť" style="width:80px;accent-color:var(--brand)"></label>
@@ -191,6 +206,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
 
   <div class="body">
+    <div class="pane rp">
+      <div class="ph">Diktáty <span style="font-weight:400;text-transform:none;letter-spacing:0">strom priečinkov</span></div>
+      <div class="mini" role="toolbar" aria-label="Priečinky">
+        <button class="tb" id="fNew" title="Nový priečinok">＋</button>
+        <button class="tb" id="fAdd" title="Pridať priečinok">📁</button>
+        <button class="tb" id="fRem" title="Odstrániť">－</button>
+        <button class="tb" id="fRen" title="Premenovať">✎</button>
+        <button class="tb" id="fSet" title="Nastavenia priečinkov">⚙</button>
+      </div>
+      <div class="tree" id="folders" role="tree" aria-label="Priečinky"></div>
+      <div class="tpath" id="tpath"></div>
+    </div>
+
     <div class="pane">
       <div class="filter"><span style="color:var(--mut)">Filter</span><input type="text" id="flt" placeholder="Súbor, autor, typ práce…" aria-label="Filter"><span id="curF" class="pill"></span></div>
       <div class="listwrap">
@@ -204,18 +232,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="pane">
       <div class="ph">Vlastnosti</div>
       <div class="props" id="props"></div>
-    </div>
-
-    <div class="pane rp">
-      <div class="ph">Priečinky <span style="font-weight:400;text-transform:none;letter-spacing:0">výstup diktátov</span></div>
-      <div class="mini" role="toolbar" aria-label="Priečinky">
-        <button class="tb" id="fNew" title="Nový priečinok">＋</button>
-        <button class="tb" id="fAdd" title="Pridať priečinok">📁</button>
-        <button class="tb" id="fRem" title="Odstrániť">－</button>
-        <button class="tb" id="fRen" title="Premenovať">✎</button>
-        <button class="tb" id="fSet" title="Nastavenia priečinkov">⚙</button>
-      </div>
-      <div class="folders" id="folders" role="listbox" aria-label="Priečinky"></div>
       <div class="dev">
         <div class="ph" style="margin:-8px -8px 8px">Správca zariadenia</div>
         <div id="devName" style="margin-bottom:6px">RecMic II RM-4110S <span class="pill">ukážka</span></div>
@@ -251,7 +267,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="tp on" id="t1">
       <div class="warn"><b>Na prepis (Via.Scripta)</b> je priečinok, z ktorého Via.Scripta berie nahrávky na prepis. Cestu preberáme z jej nastavení, aby sa diktát po „Do prepisu“ objavil v Prepise aj v Dávke.</div>
       <div class="row"><label>Na prepis</label><input type="text" id="pVs" value="C:\Users\USER\OneDrive\01_Nahravky_WAV"><button class="btn" id="bVs">Načítať z Via.Scripta</button></div>
-      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked id="sameIn"> Nové nahrávky ukladať do toho istého priečinka, v ktorom čakajú zvukové záznamy na prepis (vstup Prepisu)</label></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" id="sameIn"> Nové nahrávky ukladať do toho istého priečinka, v ktorom čakajú zvukové záznamy na prepis (vstup Prepisu)</label></div>
       <h4 style="margin:14px 0 4px;color:var(--mut)">Ostatné priečinky</h4>
       <div class="row"><label>Priečinok A</label><input type="text" value="C:\Diktaty\A"></div>
       <div class="row"><label>Priečinok B</label><input type="text" value="C:\Diktaty\B"></div>
@@ -317,12 +333,23 @@ const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 // ---- dáta
 let items=[
  {n:'Dict_2026-12-07_0815.wav',a:'Autor Test',w:'MR mozog (ukážka)',p:'Statim (!)',s:'Nové',d:184,f:'A',c:'07.12.2026 08:15',m:[40,120],cm:'Porovnať s predošlým nálezom.'},
- {n:'Dict_2026-12-07_0842.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Nové',d:96,f:'A',c:'07.12.2026 08:42',m:[],cm:''},
+ {n:'Dict_2026-12-07_0842.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Nové',d:96,f:'A/Autor Test',c:'07.12.2026 08:42',m:[],cm:''},
  {n:'Dict_2026-12-07_0700.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Čaká na prepis',d:150,f:'Prepis',c:'07.12.2026 07:00',m:[],cm:''},
  {n:'Dict_2026-12-06_1530.wav',a:'Autor Dva',w:'Poznámka',p:'Normálna',s:'Nové',d:240,f:'B',c:'06.12.2026 15:30',m:[60],cm:''},
  {n:'Dict_2026-12-05_1002.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Spracované',d:131,f:'Hotové',c:'05.12.2026 10:02',m:[],cm:''},
  {n:'Dict_2026-11-02_0900.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Archivované',d:75,f:'Archív',c:'02.11.2026 09:00',m:[],cm:''}];
-const FOLD=[['A','Priečinok A','\\Diktaty\\A'],['B','Priečinok B','\\Diktaty\\B'],['Prepis','Na prepis · Via.Scripta','\\01_Nahravky_WAV','vs'],['Hotové','Hotové','\\Diktaty\\Hotove'],['Archív','Archív','\\Diktaty\\Archiv'],['Kôš','Kôš','\\Diktaty\\Kos']];
+const TREE=[
+ {k:'Work',l:'Rozpracované',work:1,path:'ešte neukončené diktáty'},
+ {g:'Moje priečinky'},
+ {k:'A',l:'Priečinok A',path:'\\Diktaty\\A',kids:[['A/Autor Test','Autor Test'],['A/Autor Dva','Autor Dva']]},
+ {k:'B',l:'Priečinok B',path:'\\Diktaty\\B'},
+ {g:'Výstup'},
+ {k:'Prepis',l:'Na prepis · Via.Scripta',vs:1,path:'\\01_Nahravky_WAV (prevzaté z Via.Scripta)'},
+ {k:'Hotové',l:'Hotové',path:'\\Diktaty\\Hotove'},
+ {k:'Archív',l:'Archív',path:'\\Diktaty\\Archiv'},
+ {k:'Kôš',l:'Kôš',path:'\\Diktaty\\Kos'}];
+const open=new Set(['A']);let flashK=null;
+const inF=(i,k)=>i.f===k||i.f.startsWith(k+'/');
 let folder='A',sel=null,flt='';
 items.forEach(i=>i.h=['Vytvorené · '+i.c]);
 
@@ -346,16 +373,24 @@ function closeMenus(){$$('.menu').forEach(m=>m.classList.remove('on'));$$('.mb')
 document.addEventListener('click',closeMenus);
 
 // ---- strom, zoznam, vlastnosti
-function renderTree(){const t=$('#folders');t.innerHTML='';
- FOLD.forEach(([k,l,path,vs])=>{const b=document.createElement('button');b.className='fc'+(vs?' vs':'');b.setAttribute('role','option');b.setAttribute('aria-selected',k===folder);
-  b.innerHTML='<span class="fn">'+(k==='Kôš'?'🗑 ':'📁 ')+l+'</span><span class="cnt">'+items.filter(i=>i.f===k).length+'</span><span class="fp">'+path+'</span>'+(vs?'<span class="vsb">↗ priečinok prevzatý z Via.Scripta</span>':'');
-  b.onclick=()=>{folder=k;sel=null;stopPlay();render()};t.appendChild(b)});
- const f=FOLD.find(x=>x[0]===folder);$('#curF').textContent=f?f[1]:''}
+function renderTree(){const t=$('#folders');t.innerHTML='';let cur=null;
+ const node=(k,l,cls,kids,depth)=>{const d=document.createElement('div');d.className='tn '+cls+(flashK===k?' flash':'');d.setAttribute('role','treeitem');d.setAttribute('aria-selected',k===folder);d.style.paddingLeft=(depth*18+2)+'px';
+  const n=items.filter(i=>inF(i,k)).length;
+  const ch=kids?'<button class="ch" aria-label="Rozbaliť" aria-expanded="'+open.has(k)+'">'+(open.has(k)?'▾':'▸')+'</button>':'<span class="sp"></span>';
+  d.innerHTML=ch+'<span class="lb">'+(k==='Work'&&sess?'<span class="rdot"></span>':'')+(k==='Kôš'?'🗑 ':depth?'':'📁 ')+l+'</span><span class="cnt">'+n+'</span>';
+  d.onclick=e=>{if(e.target.classList.contains('ch')){open.has(k)?open.delete(k):open.add(k);renderTree();return}
+   if(sess&&k!=='Work'){toast('Najprv ukončite diktát.');return}folder=k;sel=sess&&k==='Work'?sess:null;stopPlay();render()};
+  t.appendChild(d);return d};
+ TREE.forEach(x=>{if(x.g){const g=document.createElement('div');g.className='tg';g.textContent=x.g;t.appendChild(g);return}
+  if(x.k===folder)cur=x.path;node(x.k,x.l,(x.vs?'vs ':'')+(x.work?'work':''),x.kids,0);
+  if(x.kids&&open.has(x.k))x.kids.forEach(([k,l])=>{if(k===folder)cur=x.path+'\\'+l;node(k,l,'sub',null,1)})});
+ const f=folder;const all=[];TREE.forEach(x=>{if(x.k)all.push([x.k,x.l]);(x.kids||[]).forEach(c=>all.push(c))});
+ const nm=(all.find(a=>a[0]===f)||[f,f])[1];$('#curF').textContent=nm;$('#tpath').textContent=cur||'';flashK=null}
 function renderList(){const tb=$('#list');tb.innerHTML='';
- const rows=items.filter(i=>i.f===folder&&(i.n+i.a+i.w).toLowerCase().includes(flt));
+ const rows=items.filter(i=>inF(i,folder)&&(i.n+i.a+i.w).toLowerCase().includes(flt));
  rows.forEach(i=>{const tr=document.createElement('tr');tr.tabIndex=0;if(i===sel)tr.className='sel';
-  tr.innerHTML=`<td>${i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
-  const pick=()=>{stopPlay();sel=i;render()};tr.onclick=pick;tr.ondblclick=()=>{pick();togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
+  tr.innerHTML=`<td>${i.s==='Rozpracované'?'<span class="rdot"></span>':i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
+  const pick=()=>{if(sess&&i!==sess){toast('Najprv ukončite diktát.');return}stopPlay();sel=i;render()};tr.onclick=pick;tr.ondblclick=()=>{pick();togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
  if(!rows.length)tb.innerHTML='<tr><td colspan="8" style="color:var(--mut);padding:16px">Žiadne diktáty.</td></tr>';
  $('#sCount').textContent=rows.length}
 function metaJson(i){i.id=i.id||Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('');
@@ -373,7 +408,7 @@ $('#author').onchange=e=>$('#sAuthor').textContent=e.target.value;
 // ---- prehrávanie
 let pos=0,playing=false,iv=null;
 function setSeekMax(){$('#seek').max=sel?sel.d:100;$('#seek').value=pos}
-function updTime(){const d=rec?recT:(sel?sel.d:0);$('#time').textContent=fmt(rec?recT:pos)+' / '+fmt(d);$('#seek').value=pos}
+function updTime(){const d=sel?sel.d:0;$('#time').textContent=fmt(rec?recT:pos)+' / '+fmt(d)+(rec?' ●':'');$('#seek').max=Math.max(1,d);$('#seek').value=rec?recT:pos}
 function drawTicks(){const t=$('#ticks');t.innerHTML='';if(!sel||!sel.d)return;sel.m.forEach(m=>{const i=document.createElement('i');i.style.left=(m/sel.d*100)+'%';t.appendChild(i)})}
 function needSel(){if(!sel){toast('Najprv vyberte diktát.');return false}return true}
 function togglePlay(){if(rec||!needSel())return;if(playing){stopPlay();return}if(pos>=sel.d)pos=0;playing=true;$('#pPlay').textContent='❚❚';
@@ -386,26 +421,27 @@ $('#pPrev').onclick=()=>{if(!needSel())return;const p=sel.m.filter(m=>m<pos-1);s
 $('#pNext').onclick=()=>{if(!needSel())return;const n=sel.m.filter(m=>m>pos+1);seekTo(n.length?n[0]:sel.d)};
 $('#seek').oninput=e=>{if(!rec)seekTo(+e.target.value)};
 
-// ---- nahrávanie (priame nahrávanie ako v ODMS)
-let rec=false,recPaused=false,recT=0,recIv=null,recMarks=[];
-function startRec(){if(rec)return;stopPlay();rec=true;recPaused=false;recT=0;recMarks=[];sel=null;render();
- ['pStart','pPrev','pRew','pFf','pNext','pEnd'].forEach(i=>$('#'+i).hidden=true);$('#pRec').hidden=false;$('#pStop').hidden=false;$('#pPlay').textContent='❚❚';$('#pPlay').title='Pauza';
- $('#seek').disabled=true;$('#sMode').innerHTML='<span class="live">● Nahrávam</span>';hs('Nahráva',1);
- recIv=setInterval(()=>{if(recPaused)return;recT+=0.1;$('#lv').style.width=(20+Math.random()*60)+'%';$('#time').textContent=fmt(recT)+' (nahrávanie)'},100)}
-function pauseRec(){recPaused=!recPaused;$('#sMode').innerHTML=recPaused?'Pozastavené':'<span class="live">● Nahrávam</span>';$('#pPlay').textContent=recPaused?'●':'❚❚'}
-function stopRec(){clearInterval(recIv);const d=Math.max(1,Math.round(recT));const now=new Date();
- const it={n:'Dict_2026-12-07_'+pad(now.getHours())+pad(now.getMinutes())+'.wav',a:$('#author').value,w:'Diktát',p:$('#prio').value,s:'Nové',d,f:'A',c:'07.12.2026 '+pad(now.getHours())+':'+pad(now.getMinutes()),m:recMarks.slice(),cm:$('#cmt').value,h:['Nahraté · mikrofón']};
- items.unshift(it);rec=false;folder='A';sel=it;pos=0;
- ['pStart','pPrev','pRew','pFf','pNext','pEnd'].forEach(i=>$('#'+i).hidden=false);$('#pRec').hidden=true;$('#pStop').hidden=true;$('#pPlay').title='Prehrať / pauza';$('#pPlay').textContent='▶';$('#seek').disabled=false;$('#lv').style.width='0';$('#sMode').textContent='Pripravené';hs('Pripravený',0);
- render();toast('Uložené do priečinka A: '+it.n)}
-function mark(){if(rec){recMarks.push(Math.round(recT));toast('Značka na '+fmt(recT));return}
+// ---- nahrávanie: relácia diktátu (ako v ODMS): nahrávanie, pauza, návrat, prehranie, pokračovanie, Ukončiť diktát
+let rec=false,sess=null,recT=0,recIv=null,recStart=0,dBase=0,recEl=0;
+function sessUi(on){$('#pRec').hidden=!on;$('#pStop').hidden=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tFin').disabled=on}
+function startRec(){if(sess)return;stopPlay();const now=new Date();
+ sess={n:'Dict_2026-12-07_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.wav',a:$('#author').value,w:'Diktát',p:$('#prio').value,s:'Rozpracované',d:0,f:'Work',c:'07.12.2026 '+pad(now.getHours())+':'+pad(now.getMinutes()),m:[],cm:$('#cmt').value,h:['Nahrávanie spustené · mikrofón']};
+ items.unshift(sess);folder='Work';sel=sess;pos=0;sessUi(true);beginSeg(true);render();toast('Nahrávam. Pauza: návrat, prehranie, pokračovanie. Na konci „Ukončiť diktát“.')}
+function beginSeg(first){const mode=$('#recMode').selectedIndex;dBase=sess.d;recStart=(first||mode===2)?sess.d:Math.min(pos,sess.d);recEl=0;recT=recStart;rec=true;
+ $('#pRec').textContent='❚❚';$('#pPlay').textContent='▶';$('#seek').disabled=true;$('#sMode').innerHTML='<span class="live">● Nahrávam</span>';hs('Nahráva',1);
+ clearInterval(recIv);recIv=setInterval(()=>{recEl+=0.1;recT=recStart+recEl;sess.d=mode===0?Math.max(dBase,recT):dBase+recEl;$('#lv').style.width=(20+Math.random()*60)+'%';updTime()},100)}
+function pauseRec(){if(!sess)return;if(rec){rec=false;clearInterval(recIv);pos=recT;$('#lv').style.width='0';$('#pRec').textContent='●';$('#seek').disabled=false;$('#sMode').textContent='Diktát: pozastavené (môžete pretáčať, prehrať a pokračovať ●)';hs('Pripravený',0);renderProps();renderList();updTime()}
+ else{stopPlay();beginSeg(false)}}
+function stopRec(){if(!sess)return;if(rec)pauseRec();stopPlay();const to=$('#saveTo').value;const it=sess;sess=null;it.f=to;it.s=to==='Prepis'?'Čaká na prepis':'Nové';it.d=Math.max(1,Math.round(it.d));it.h.push('Diktát ukončený','Uložené do: '+(to==='Prepis'?'Na prepis (Via.Scripta)':'Priečinok '+to));
+ sessUi(false);folder=to;flashK=to;sel=it;pos=0;$('#seek').disabled=false;$('#sMode').textContent='Pripravené';render();toast('Uložené do '+(to==='Prepis'?'Na prepis · Via.Scripta':'priečinka '+to)+': '+it.n)}
+function mark(){if(sess&&rec){sess.m.push(Math.round(recT));toast('Značka na '+fmt(recT));return}
  if(!needSel())return;const k=sel.m.findIndex(m=>Math.abs(m-pos)<2);if(k>=0)sel.m.splice(k,1);else{sel.m.push(Math.round(pos));sel.m.sort((a,b)=>a-b)}drawTicks();renderProps()}
-$('#tNew').onclick=startRec;$('#pRec').onclick=pauseRec;$('#pStop').onclick=stopRec;$('#tMark').onclick=mark;
+$('#tNew').onclick=startRec;$('#pRec').onclick=()=>sess?pauseRec():startRec();$('#pStop').onclick=stopRec;$('#tMark').onclick=mark;
 $('#pPlay').addEventListener('click',e=>{if(rec){e.stopImmediatePropagation();pauseRec()}},true);
-document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-4]$/.test(e.key)){e.preventDefault();({F1:()=>rec?(recPaused&&pauseRec()):startRec(),F2:()=>rec&&pauseRec(),F3:()=>rec&&stopRec(),F4:mark})[e.key]()}});
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-5]$/.test(e.key)){e.preventDefault();({F1:()=>sess?(!rec&&pauseRec()):startRec(),F2:()=>rec&&pauseRec(),F3:()=>sess&&stopRec(),F4:mark,F5:()=>send()})[e.key]()}});
 
 // ---- akcie
-function del(){if(rec||!needSel())return;sel.f='Kôš';sel.h.push('Presunuté do koša');sel=null;render()}
+function del(){if(sess||!needSel())return;sel.f='Kôš';sel.h.push('Presunuté do koša');sel=null;render()}
 $('#tDel').onclick=del;$('#tRef').onclick=refresh;
 $('#tFin').onclick=()=>{if(!needSel())return;sel.f='Hotové';sel.s='Spracované';sel.h.push('Dokončené');sel=null;render();toast('Presunuté do Hotových.')};
 const DEST=[
@@ -425,7 +461,7 @@ function renderDest(){const d=$('#dest');d.innerHTML='';DEST.forEach(x=>{const d
 function send(v){if(!needSel())return;const sl=$('#via');sl.innerHTML='';DEST.forEach(x=>{const o=document.createElement('option');o.value=x.k;o.disabled=!x.on;o.textContent=x.k+(x.on?'':' (nenastavené)');sl.appendChild(o)});
  const first=DEST.find(x=>x.on&&(!v||x.k===v));sl.value=first?first.k:'';$('#sendTxt').textContent=sel.n;$('#dSend').showModal()}
 $('#tSend').onclick=()=>send();
-$('#tTo').onclick=()=>{if(rec||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané do prepisu (Via.Scripta)');const n=sel.n;sel=null;folder='Prepis';render();toast('Odovzdané Via.Scripta: '+n)};
+$('#tTo').onclick=()=>{if(sess||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané do prepisu (Via.Scripta)');const n=sel.n;sel=null;folder='Prepis';render();toast('Odovzdané Via.Scripta: '+n)};
 $('#doSend').onclick=()=>{const v=$('#via').value;if(!v){toast('Nastavte cieľ v Možnosti → Odoslanie a cloud.');return}$('#dSend').close();$('#sSend').textContent='Odosielam: '+v+'…';setTimeout(()=>{$('#sSend').textContent='Ukážka: nič sa neodoslalo ('+v+').';if(sel)sel.h.push('Odoslanie: '+v+' (ukážka)');renderProps()},900)};
 $('#bVs').onclick=()=>toast('Ukážka: cesta načítaná z nastavení Via.Scripta.');
 ['fNew','fAdd','fRem','fRen','fSet'].forEach(id=>$('#'+id).onclick=()=>id==='fSet'?$('#dOpt').showModal():toast('Ukážka: správa priečinkov.'));
