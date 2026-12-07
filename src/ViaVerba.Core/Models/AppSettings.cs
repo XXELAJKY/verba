@@ -106,6 +106,8 @@ public class AppSettings
     public int SeekStepSeconds { get; set; } = 3;
     public string SelectedMicModel { get; set; } = "Olympus/OM System RecMic II (RM-4xxx)";
     public string DefaultAuthor { get; set; } = "Autor Test";
+    /// <summary>Docasne licencovanie: organizacia zapisana v Nastaveniach (zobrazi sa v uvodnom banneri a v okne Autor).</summary>
+    public string? LicensedTo { get; set; }
     public int SampleRate { get; set; } = 16000;
     public int AudioDeviceIndex { get; set; }
     public int Channels { get; set; } = 1;

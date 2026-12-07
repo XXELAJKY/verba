@@ -898,7 +898,7 @@ public partial class MainWindow : Window
     private void MenuExit_Click(object s, RoutedEventArgs e) => Close();
     private void TxtVersion_Click(object s, MouseButtonEventArgs e) => MenuAuthor_Click(s, e);
 
-    private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+    private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow(S.LicensedTo) { Owner = this }.ShowDialog();
 
     private void MenuAbout_Click(object s, RoutedEventArgs e) => MessageBox.Show(this,
         "Via.Verba: náhrada za ODMS Dictation. Neskôr karta Diktovanie vo Via.Scripta.\n\n" +

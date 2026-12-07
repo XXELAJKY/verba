@@ -349,6 +349,8 @@ public partial class SettingsWindow : Window
     private void BuildUser()
     {
         var h = PnlUser;
+        Field(h, "Licencované pre (organizácia)", Result.LicensedTo ?? "", v => Result.LicensedTo = v.Length > 0 ? v : null);
+        h.Children.Add(Note("Dočasné licencovanie: názov organizácie sa zobrazí v úvodnom banneri a v okne Autor."));
         _authorBox = Field(h, "Predvolený autor", Result.DefaultAuthor, v => { if (v.Length > 0) Result.DefaultAuthor = v; });
         h.Children.Add(Label("Formát nahrávky"));
         var rate = new ComboBox();

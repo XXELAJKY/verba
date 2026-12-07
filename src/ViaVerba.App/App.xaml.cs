@@ -19,7 +19,9 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var started = DateTime.Now;
-        var splash = new SplashWindow();
+        string? licensedTo = null;
+        try { licensedTo = new ViaVerba.Services.SettingsService().Current.LicensedTo; } catch { }
+        var splash = new SplashWindow(licensedTo);
         splash.Show();
         async Task Step(string text, int pct, int ms) { splash.Report(text, pct); await Task.Delay(ms); }
 
