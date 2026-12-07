@@ -51,6 +51,13 @@ public class AppSettings
     public FinishTarget FinishTarget { get; set; } = FinishTarget.Finished;
     public List<FolderPolicy> FolderPolicies { get; set; } = FolderPolicy.Defaults();
 
+    /// <summary>Integracia s NIS STAPRO FONS Enterprise (vystup do pevneho priecinka DSS Playera).</summary>
+    public bool FonsEnabled { get; set; }
+    /// <summary>Novy diktat ma predvolene zapnute "Do NIS FONS".</summary>
+    public bool FonsSendByDefault { get; set; } = true;
+    /// <summary>Kopirovat do FONS aj subor vlastnosti (.json). Predvolene nie: FONS ho nepotrebuje.</summary>
+    public bool FonsIncludeJson { get; set; }
+
     /// <summary>Nastavenia priecinka; chybajuce doplni z predvolenych.</summary>
     public FolderPolicy Policy(string key)
     {
@@ -65,7 +72,8 @@ public class AppSettings
     {
         "folderA" => FolderAPath, "folderB" => FolderBPath, "finished" => FinishedPath,
         "archive" => ArchivePath, "trash" => TrashPath, "prepis" => PrepisInputPath,
-        "work" => Path.Combine(MainDictationPath, "Rozpracovane"), _ => FolderAPath
+        "work" => Path.Combine(MainDictationPath, "Rozpracovane"),
+        "fons" => ViaVerba.Integration.FonsExport.FixedPath, _ => FolderAPath
     };
 
     public static readonly string[] FolderKeys = { "folderA", "folderB", "prepis", "finished", "archive", "trash" };

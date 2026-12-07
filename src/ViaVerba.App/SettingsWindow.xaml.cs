@@ -39,8 +39,8 @@ public partial class SettingsWindow : Window
         Result.Migrate();
         _focusFolder = focusFolder;
         InitializeComponent();
-        BuildFolders(); BuildDevice(); BuildUser(); BuildSend();
-        Tabs.SelectedIndex = Math.Clamp(tab, 0, 3);
+        BuildFolders(); BuildDevice(); BuildUser(); BuildSend(); BuildIntegrations();
+        Tabs.SelectedIndex = Math.Clamp(tab, 0, 4);
         Closed += (_, _) => _learn.Dispose();
     }
 
@@ -381,6 +381,30 @@ public partial class SettingsWindow : Window
         Check(h, "Šifrovať AES-256 pred odoslaním (.venc)", Result.EncryptOnSend, v => Result.EncryptOnSend = v);
         Check(h, "Pribaliť aj XML pre ODMS (JSON s vlastnosťami ide vždy)", Result.IncludeXmlManifest, v => Result.IncludeXmlManifest = v);
         h.Children.Add(Note("Diktáty sú zdravotné dáta. Pri odoslaní mimo pracovisko odporúčame šifrovanie. Heslo súboru sa neposiela spolu s ním."));
+    }
+
+    // ----- Integracie -----
+    private void BuildIntegrations()
+    {
+        var h = PnlIntegr;
+        h.Children.Add(new TextBlock { Text = "NIS STAPRO FONS Enterprise", FontWeight = FontWeights.SemiBold, FontSize = 14 });
+        h.Children.Add(Note("FONS preberá diktáty z priečinka správ DSS Playera. Via.Verba tam po ukončení diktátu (alebo tlačidlom → NIS FONS) vloží kópiu nahrávky. Originál zostáva vo Via.Verba, v strome pribudne priečinok NIS FONS Enterprise so súbormi, ktoré ešte čakajú na prevzatie."));
+        Check(h, "Zapnúť integráciu s NIS STAPRO FONS Enterprise", Result.FonsEnabled, v => Result.FonsEnabled = v);
+        h.Children.Add(Label("Výstupný priečinok (pevne daný, ak neexistuje, vytvorí sa)"));
+        var dp = new DockPanel();
+        var open = new Button { Content = "Otvoriť", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), Margin = new Thickness(6, 0, 0, 0) };
+        open.Click += (_, _) =>
+        {
+            try { System.IO.Directory.CreateDirectory(ViaVerba.Integration.FonsExport.FixedPath); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + ViaVerba.Integration.FonsExport.FixedPath + "\"") { UseShellExecute = true }); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "NIS FONS"); }
+        };
+        DockPanel.SetDock(open, Dock.Right);
+        dp.Children.Add(open);
+        dp.Children.Add(new TextBox { Text = ViaVerba.Integration.FonsExport.FixedPath, IsReadOnly = true, Padding = new Thickness(5, 4, 5, 4), Background = (Brush)FindResource("Bar") });
+        h.Children.Add(dp);
+        Check(h, "Nový diktát má predvolene zapnuté „a do NIS FONS“ (diktujúci to môže pri každom diktáte vypnúť)", Result.FonsSendByDefault, v => Result.FonsSendByDefault = v);
+        Check(h, "Kopírovať do FONS aj súbor vlastností (.json)", Result.FonsIncludeJson, v => Result.FonsIncludeJson = v);
+        h.Children.Add(Note("Neoverené: či FONS prijíma WAV 16 kHz (DSS Player bežne ukladá DSS/DS2) a či vyžaduje určitý názov súboru alebo ID autora. Pred nasadením treba overiť so STAPRO na testovacom FONS."));
     }
 
     private void AddPassword(StackPanel host, DeliveryTarget t)

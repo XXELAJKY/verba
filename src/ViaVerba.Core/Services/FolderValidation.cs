@@ -11,7 +11,7 @@ public static class FolderValidation
     private static readonly Dictionary<string, string> Names = new()
     {
         ["folderA"] = "Priečinok A", ["folderB"] = "Priečinok B", ["prepis"] = "Na prepis",
-        ["finished"] = "Hotové", ["archive"] = "Archív", ["trash"] = "Kôš"
+        ["finished"] = "Hotové", ["archive"] = "Archív", ["trash"] = "Kôš", ["fons"] = "NIS FONS Enterprise"
     };
 
     public static string Norm(string p)
@@ -60,5 +60,10 @@ public static class FolderValidation
         return res;
     }
 
-    public static Dictionary<string, string> FromSettings(AppSettings s) => AppSettings.FolderKeys.ToDictionary(k => k, s.PathOf);
+    public static Dictionary<string, string> FromSettings(AppSettings s)
+    {
+        var d = AppSettings.FolderKeys.ToDictionary(k => k, s.PathOf);
+        if (s.FonsEnabled) d["fons"] = s.PathOf("fons");
+        return d;
+    }
 }

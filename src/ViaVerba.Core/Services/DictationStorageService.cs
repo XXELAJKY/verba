@@ -181,7 +181,17 @@ public class DictationStorageService
     }
 
     /// <summary>Zmaze natrvalo, ak to priecinok tak ma nastavene (Kos vzdy). Inak treba volat MoveToTrash.</summary>
-    public bool DeleteIsPermanent(string folderKey) => folderKey == "trash" || _settings.Current.Policy(folderKey).Delete == DeleteMode.Permanent;
+    public bool DeleteIsPermanent(string folderKey) => folderKey is "trash" or "fons" || _settings.Current.Policy(folderKey).Delete == DeleteMode.Permanent;
+
+    /// <summary>Posle kopiu do NIS FONS Enterprise a zapise to do historie. Original zostava, kde je.</summary>
+    public string ExportToFons(DictationItem item)
+    {
+        var dest = ViaVerba.Integration.FonsExport.Export(item.FullWavPath, _settings.Current.PathOf("fons"), _settings.Current.FonsIncludeJson ? item.FullJsonPath : null);
+        item.AddHistory("Odoslané do NIS FONS", Path.GetFileName(dest));
+        if (item.FolderKey != "prepis") item.Status = "Odoslané do FONS";
+        SaveMetadata(item);
+        return dest;
+    }
 
     public void MoveToTrash(DictationItem item) { item.AddHistory("Zmazané", "do koša"); MoveItemToFolder(item, "trash"); }
 

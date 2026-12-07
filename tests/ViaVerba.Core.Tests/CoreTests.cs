@@ -414,3 +414,23 @@ public class FolderPolicyTests
         Assert.Equal(6, s.FolderPolicies.Count);
     }
 }
+
+public class FonsTests
+{
+    [Fact]
+    public void ExportCopiesWithoutPartLeftAndKeepsOriginal()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "vvn_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d);
+        var wav = Path.Combine(d, "x.wav"); File.WriteAllBytes(wav, new byte[] { 1, 2, 3 });
+        var json = Path.ChangeExtension(wav, ".json"); File.WriteAllText(json, "{}");
+        var fons = Path.Combine(d, "DSSPlayer", "Message", "FolderA");
+        var a = ViaVerba.Integration.FonsExport.Export(wav, fons);
+        var b = ViaVerba.Integration.FonsExport.Export(wav, fons, json);
+        Assert.True(File.Exists(wav));
+        Assert.True(File.Exists(a)); Assert.True(File.Exists(b)); Assert.NotEqual(a, b);
+        Assert.False(File.Exists(Path.ChangeExtension(a, ".json")));
+        Assert.True(File.Exists(Path.ChangeExtension(b, ".json")));
+        Assert.Empty(Directory.GetFiles(fons, "*.part"));
+        Assert.Equal(@"C:\Users\Public\Documents\DSSPlayer\Message\FolderA", new AppSettings().PathOf("fons"));
+    }
+}

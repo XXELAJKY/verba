@@ -20,6 +20,9 @@
             <TabItem Header="Odoslanie a cloud">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlSend" Margin="12"/></ScrollViewer>
             </TabItem>
+            <TabItem Header="Integrácie">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlIntegr" Margin="12"/></ScrollViewer>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

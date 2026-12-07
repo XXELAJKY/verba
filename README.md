@@ -39,3 +39,10 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **Výpadok programu**: nahrávaný úsek sa každú sekundu zapisuje na disk. Po spustení sa neukončený diktát obnoví v Rozpracovaných.
 - **Prevzatie z ODMS**: nič nie je predvolene vybrané, odporúča sa vytvoriť nové priečinky s rovnakými názvami. Pred vyplnením sa ukáže súhrn zmien a kontrola (dve roly v jednom priečinku, priečinok používaný aj ODMS).
 - **Tlačidlo STOP na mikrofóne** pozastaví nahrávanie ako v ODMS. Diktát sa ukončí tlačidlom ■ Ukončiť diktát alebo Ctrl+Alt+F3.
+
+
+## 0.3: NIS STAPRO FONS Enterprise, prepínač Hotové / K prepisu, upratané ovládanie
+
+- **NIS FONS**: Nastavenia → Integrácie. Výstup je pevne `C:\Users\Public\Documents\DSSPlayer\Message\FolderA` (vytvorí sa, ak neexistuje). Po zapnutí pribudne v strome priečinok NIS FONS Enterprise, pri nahrávaní voľba „a do NIS FONS“ (predvolená hodnota v nastaveniach) a tlačidlo → NIS FONS pre neskoršie rozhodnutie. Do FONS ide kópia (cez .part), originál zostáva vo Via.Verba. Neoverené: formát WAV a pomenovanie súborov pre FONS.
+- **Hotové / K prepisu**: šípka ▾ pri tlačidle prepína, kam tlačidlo presúva; text tlačidla to ukazuje.
+- **Ovládanie bez duplicít**: klasické menu ODMS je preč (vo Via.Scripta bude horné menu). V hlavičke sú Import, Nastavenia a Pomoc; diktáty ovláda panel nástrojov, priečinky pravý klik alebo ⋯ v strome. F5 obnoví zoznam, Del zmaže, Ctrl+I importuje.
