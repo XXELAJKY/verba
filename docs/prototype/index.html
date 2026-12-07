@@ -225,6 +225,20 @@ body.minimode .mplay{display:block}
 .bq td,.bq th{padding:5px 8px;border-top:1px solid var(--line);font-size:12px;text-align:left}
 .plan{font-size:12px;border:1px dashed #d9c8ef;border-radius:8px;padding:8px 10px;color:#4b2a78;background:#faf7fe;margin-top:10px}
 .aiprog[hidden]{display:none}.tool{flex-wrap:nowrap}.tool .tb{white-space:nowrap}
+.nisdesk{position:fixed;inset:0;z-index:30;background:linear-gradient(135deg,#dfe6ec,#c9d3dc);display:none}
+.nisdesk.on{display:block}
+.nisw{position:absolute;left:40px;top:40px;right:40px;bottom:40px;background:#fff;border:1px solid #b8c4cf;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.15);overflow:auto}
+.nisw .ft{background:#3b5b7a;color:#fff;padding:8px 14px;font-weight:600;display:flex;justify-content:space-between}
+.nisw form{padding:14px 18px;display:grid;grid-template-columns:160px 1fr;gap:8px 12px;max-width:900px}
+.nisw label{font-size:12px;color:#4a5b6b;padding-top:6px}
+.nisw textarea,.nisw input{font:13px/1.4 "Segoe UI",sans-serif;border:1px solid #b8c4cf;border-radius:4px;padding:5px 7px;resize:vertical}
+.nisw textarea:focus{outline:2px solid #2f5d8a}
+.nisbar{position:fixed;z-index:40;left:calc(50% - 400px);bottom:22px;width:800px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;font-size:13px}
+.nisbar.on{display:block}
+.nisbar .nh{background:#13263b;color:#e8eef5;border-radius:10px 10px 0 0;padding:6px 10px;display:flex;gap:8px;align-items:center;font-size:12px}
+.nisbar .nb2{padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nisbar select{font:inherit;padding:2px 4px}
+.nisnext{font-weight:600;color:#2f5d8a}
 </style>
 </head>
 <body>
@@ -406,6 +420,12 @@ body.minimode .mplay{display:block}
       <div class="row"><label>Výstupný priečinok</label><input type="text" readonly value="C:\Users\Public\Documents\DSSPlayer\Message\FolderA"><button class="btn" onclick="toast('Ukážka: otvorí priečinok.')">Otvoriť</button></div>
       <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox"> Kopírovať do FONS aj súbor vlastností (.json)</label></div>
       <div class="warn">Pri „Uložiť do: NIS FONS“ ide nahrávka do FONS (FONS ju prevezme a zmaže) a záloha s históriou zostane v Archíve. Cesta je pevná, ak neexistuje, vytvorí sa.</div>
+      <h4 style="margin:16px 0 8px">Odovzdanie textu do NIS (do ľubovoľného programu)</h4>
+      <div class="row"><label>Klávesová skratka</label><input type="text" value="Ctrl+Alt+V" style="max-width:140px"><span style="color:var(--mut)">vloží text tam, kde je kurzor (funguje aj mimo Via.Verba)</span></div>
+      <div class="row"><label>Predvolene</label><select><option>po častiach šablóny</option><option>celý text naraz</option></select><select><option>schránka (Ctrl+V)</option><option>písaním znak po znaku</option></select></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox"> Tab medzi časťami (ak poradie polí v NIS zodpovedá šablóne)</label></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Po vložení obnoviť pôvodný obsah schránky</label></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Bez formátovania (čistý text)</label></div>
     </div>
     <div class="tp" id="t6">
       <p style="margin:0 0 8px;color:var(--mut)">Kľúče a overenia sú spoločné s Via.Scripta (%LOCALAPPDATA%\ViaScripta\ai-keys.dat, chránené DPAPI): stačí ich zadať raz. Ponúkajú sa len overené služby.</p>
@@ -520,7 +540,7 @@ body.minimode .mplay{display:block}
     </div>
   </div>
   <div class="df">
-    <button class="btn" id="edRtf">Export RTF</button><button class="btn" id="edDoc">Export Word</button>
+    <button class="btn" id="edNis" title="Vloží text do NIS tam, kde je kurzor" style="border-color:#2f5d8a;color:#2f5d8a;font-weight:600">⇥ Do NIS</button><button class="btn" id="edRtf">Export RTF</button><button class="btn" id="edDoc">Export Word</button>
     <span style="flex:1"></span>
     <button class="btn" id="edDraft" title="03_Rozpracovane">Uložiť rozpracované</button>
     <button class="btn pri" id="edDone" title="02_Hotove_Prepisy">✓ Hotové</button>
@@ -542,6 +562,32 @@ body.minimode .mplay{display:block}
   </div>
   <div class="df"><button class="btn" data-close>Zavrieť</button><button class="btn pri" id="bStart">Spustiť dávku</button></div>
 </dialog>
+<div class="nisdesk" id="nisDesk" aria-label="Ukážka: okno NIS">
+  <div class="nisw"><div class="ft"><span>NIS · ukážkový formulár ambulantného záznamu (iný program)</span><span style="font-weight:400;opacity:.8">kliknite do poľa, kam má ísť text</span></div>
+    <form onsubmit="return false">
+      <label>Pacient</label><input value="Ján Ukážka (fiktívny)" readonly>
+      <label>Anamnéza</label><textarea rows="3"></textarea>
+      <label>Objektívny nález</label><textarea rows="3"></textarea>
+      <label>Vyšetrenia</label><textarea rows="3"></textarea>
+      <label>Záver</label><textarea rows="2"></textarea>
+      <label>Odporúčanie</label><textarea rows="2"></textarea>
+    </form></div>
+</div>
+<div class="nisbar" id="nisBar" role="dialog" aria-label="Odovzdanie do NIS">
+  <div class="nh"><b>Via.Verba</b><span>⇥ Odovzdanie textu do NIS</span><span style="flex:1"></span><span>vždy navrchu</span></div>
+  <div class="nb2">
+    <label>Vkladať <select id="nisMode"><option value="parts">po častiach</option><option value="all">celý text naraz</option></select></label>
+    <label>Spôsob <select id="nisHow"><option value="clip">schránka (Ctrl+V)</option><option value="type">písaním znak po znaku</option></select></label>
+    <label><input type="checkbox" id="nisHead"> s nadpismi</label>
+    <label title="Po každej časti stlačí Tab: jedným stlačením vyplní celý formulár, ak poradie polí sedí"><input type="checkbox" id="nisTab"> Tab medzi časťami</label>
+  </div>
+  <div class="nb2" style="border-top:1px solid var(--line)">
+    <span id="nisInfo">Kliknite do poľa v NIS a stlačte <b>Ctrl+Alt+V</b>.</span><span style="flex:1"></span>
+    <button class="btn" id="nisBack" title="Vráti sa o časť späť">◀ Späť</button>
+    <button class="btn pri" id="nisGo" title="Vloží do poľa, kde je kurzor (Ctrl+Alt+V)">⇥ Vložiť (Ctrl+Alt+V)</button>
+    <button class="btn" id="nisDone">✓ Hotovo</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <div class="desk" aria-hidden="true"><div class="fake"><div class="ft">NIS · ukážkové okno inej aplikácie (napr. nemocničný systém, snímky)</div><div class="fb">Diktujúci pracuje v inom programe, Via.Verba je zbalená do mini prehrávača navrchu.<i style="width:70%"></i><i style="width:55%"></i><i style="width:82%"></i><i style="width:40%"></i><i style="width:66%"></i></div></div></div>
 <div class="mplay" id="mini" role="dialog" aria-label="Mini prehrávač Via.Verba">
@@ -840,6 +886,27 @@ function renderLearn(){$('#learnCnt').textContent=LEARN.length;$('#learnRows').i
  $$('#learnRows [data-a]').forEach(b=>b.onclick=()=>{const l=LEARN.splice(+b.dataset.a,1)[0];DICT.push([l.o,l.c]);renderDict();renderLearn();toast('Pridané do slovníka: '+l.o+' → '+l.c)});
  $$('#learnRows [data-r]').forEach(b=>b.onclick=()=>{LEARN.splice(+b.dataset.r,1);renderLearn()})}
 renderSvc();renderTplSet();renderDict();renderLearn();
+// ======== Odovzdanie do NIS (navrh) ========
+let nisParts=[],nisI=0,nisLast=null;
+function nisCollect(){const out=[];let cur=null;$('#edBody').childNodes.forEach(n=>{if(n.nodeName==='H3'){cur={t:n.innerText.trim(),x:''};out.push(cur)}else if(n.innerText!==undefined&&n.innerText.trim()){if(!cur){cur={t:'Text',x:''};out.push(cur)}cur.x+=(cur.x?'\n':'')+n.innerText.trim()}});return out}
+function nisUpd(){const m=$('#nisMode').value;if(m==='all'){$('#nisInfo').innerHTML='Celý text ('+nisParts.length+' častí). Kliknite do poľa v NIS a stlačte <b>Ctrl+Alt+V</b>.';return}
+ $('#nisInfo').innerHTML=nisI<nisParts.length?'Ďalej: <span class="nisnext">'+esc(nisParts[nisI].t)+'</span> ('+(nisI+1)+'/'+nisParts.length+'). Kliknite do poľa a stlačte <b>Ctrl+Alt+V</b>.':'Všetky časti sú vložené. Stlačte ✓ Hotovo.'}
+function nisInsert(el,txt,done){if($('#nisHow').value==='type'){let k=0;const iv=setInterval(()=>{if(k>=txt.length){clearInterval(iv);done&&done();return}ins(el,txt[k++])},12)}else{ins(el,txt);done&&done()}}
+function ins(el,t){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+t+el.value.slice(b);el.selectionStart=el.selectionEnd=a+t.length}
+function nisNextField(el){const f=[...$$('#nisDesk textarea')];const i=f.indexOf(el);return f[i+1]||null}
+function nisGo(){const el=nisLast;if(!el){toast('Najprv kliknite do poľa v NIS (tam, kam má ísť text).');return}
+ const head=$('#nisHead').checked,tab=$('#nisTab').checked;const fmt=p=>(head?p.t+':\n':'')+p.x;
+ if($('#nisMode').value==='all'){if(tab){let f=el;const run=j=>{if(j>=nisParts.length||!f){nisUpd();return}f.focus();nisInsert(f,fmt(nisParts[j]),()=>{f=nisNextField(f);run(j+1)})};run(0)}else nisInsert(el,nisParts.map(fmt).join('\n\n'),()=>{});toast('Celý text vložený do NIS.');return}
+ if(nisI>=nisParts.length){toast('Všetko je vložené.');return}
+ const p=nisParts[nisI];nisInsert(el,fmt(p),()=>{nisI++;if(tab){const n=nisNextField(el);if(n){n.focus();nisLast=n}}nisUpd()})}
+$('#nisDesk').addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')nisLast=e.target});
+$('#nisGo').onmousedown=e=>e.preventDefault();$('#nisBack').onmousedown=e=>e.preventDefault();
+$('#nisGo').onclick=nisGo;$('#nisBack').onclick=()=>{nisI=Math.max(0,nisI-1);nisUpd()};
+['nisMode','nisHead','nisTab','nisHow'].forEach(id=>$('#'+id).onchange=nisUpd);
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.key==='v'||e.key==='V')&&$('#nisBar').classList.contains('on')){e.preventDefault();nisGo()}});
+function nisStart(){nisParts=nisCollect();nisI=0;nisLast=null;$('#dEd').close();$$('#nisDesk textarea').forEach(t=>t.value='');$('#nisDesk').classList.add('on');$('#nisBar').classList.add('on');nisUpd()}
+$('#nisDone').onclick=()=>{$('#nisDesk').classList.remove('on');$('#nisBar').classList.remove('on');if(edItem){edItem.h.push('Odovzdané do NIS');edItem.s='Odovzdané do NIS'}render();toast('Text odovzdaný do NIS. Zapísané do histórie prepisu.')};
+$('#edNis').onclick=nisStart;
 renderKeys();renderDest();updFin();render();
 </script>
 </body>

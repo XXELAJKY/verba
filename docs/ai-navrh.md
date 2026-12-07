@@ -13,6 +13,13 @@ Zosúladené s handoffom Via.Scripta (AI 1, AI 2, Dávka): rovnaké kódy služi
 - Formátovanie (B/I/U, nadpis, zoznam, písmo), prehranie nahrávky.
 - Uložiť rozpracované → `03_Rozpracovane` (RTF), Hotové → `02_Hotove_Prepisy` (`Priezvisko_Meno.docx`), export RTF a Word.
 
+## Odovzdanie textu do NIS
+- V editore **⇥ Do NIS**: editor sa skryje, objaví sa pruh vždy navrchu. Používateľ klikne do poľa v NIS (alebo v inom programe) a stlačí **Ctrl+Alt+V** (globálna skratka) – text sa vloží tam, kde je kurzor.
+- **Po častiach** (každé stlačenie vloží ďalšiu časť šablóny, Späť o časť) alebo **celý text naraz**; voliteľne **Tab medzi časťami** – jedným stlačením vyplní celý formulár, ak poradie polí sedí.
+- Spôsob: **schránka + Ctrl+V** (rýchle, pôvodná schránka sa obnoví) alebo **písanie znak po znaku** (SendInput Unicode) pre polia, ktoré vkladanie blokujú. Predvolene čistý text, voliteľne s nadpismi.
+- Po Hotovo sa do histórie prepisu zapíše „Odovzdané do NIS“. Nastavenia v Integráciách.
+- Neskôr: priame napojenie na NIS (napr. FONS) cez rozhranie, ak ho dodávateľ sprístupní.
+
 ## Šablóny, slovník, samoučenie
 - Šablóny: názov, časti (jedna na riadok), platnosť pre autora / typ práce.
 - Slovník pre Claude: výraz → správne / vysvetlenie (pribalí sa k promptu).
