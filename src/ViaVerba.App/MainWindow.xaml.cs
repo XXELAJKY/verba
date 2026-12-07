@@ -81,6 +81,7 @@ public partial class MainWindow : Window
 
         _ready = true;
         TxtAuthor.Text = S.DefaultAuthor;
+        UpdateOutButton();
         BuildTree();
         bool recovered = RecoverUnfinished();
         SelectNode(recovered ? "work" : "folderA");
@@ -206,6 +207,7 @@ public partial class MainWindow : Window
             };
             _mini.Expand += () => HideMini();
             _mini.TargetChanged += t => SetTarget(t);
+            _mini.Output += () => ToggleOutput();
             _mini.Loaded += (_, _) =>
             {
                 var wa = SystemParameters.WorkArea;
@@ -239,7 +241,7 @@ public partial class MainWindow : Window
         var len = IsRecording ? _audio.TotalDuration : _audio.Mode is EngineMode.Playing or EngineMode.PausedPlaying ? _audio.TotalDuration : TimeSpan.FromSeconds(Selected?.DurationSeconds ?? 0);
         _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, len, _audio.CurrentLevel,
             _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text,
-            IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName);
+            IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName, S.PlaybackOnDictaphone);
     }
 
     private void BtnMini_Click(object s, RoutedEventArgs e) => ShowMini();
@@ -636,6 +638,7 @@ public partial class MainWindow : Window
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
     {
+        if (_audio.Mode != EngineMode.Playing) _audio.SetOutputDevice(ResolveOutput(true));
         switch (_audio.Mode)
         {
             case EngineMode.Recording: _audio.Pause(); return;
@@ -822,6 +825,32 @@ public partial class MainWindow : Window
         if (errs.Count > 0) MessageBox.Show(this, string.Join("\n", errs), "Import", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    // ---------- vystup zvuku: diktafon / reproduktory ----------
+    private int ResolveOutput(bool announce)
+    {
+        if (!S.PlaybackOnDictaphone) return -1;
+        int idx = -1;
+        try { idx = OutputDeviceMatcher.FindDictaphone(AudioEngineService.GetOutputDevices(), S.DictaphoneOutputName); } catch { }
+        if (idx < 0 && announce) Msg("Reproduktor diktafónu sa nenašiel, prehráva sa cez reproduktory počítača (Nastavenia mikrofónu → Výstup).");
+        return idx;
+    }
+
+    private void UpdateOutButton()
+    {
+        BtnOut.Content = S.PlaybackOnDictaphone ? "🎙 Diktafón" : "🔈 Reproduktory";
+        SyncMini();
+    }
+
+    private void ToggleOutput()
+    {
+        S.PlaybackOnDictaphone = !S.PlaybackOnDictaphone; _settingsService.Save(S);
+        _audio.SetOutputDevice(ResolveOutput(true));
+        UpdateOutButton();
+        Msg(S.PlaybackOnDictaphone ? "Prehrávanie v diktafóne." : "Prehrávanie v reproduktoroch počítača.");
+    }
+
+    private void BtnOut_Click(object s, RoutedEventArgs e) => ToggleOutput();
+
     private void MicSettings_Click(object s, RoutedEventArgs e) => OpenOptions(1, null, micOnly: true);
 
     private void OpenOptions(int tab, string? folderKey = null, bool micOnly = false)
@@ -830,7 +859,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;
         _settingsService.Save(dlg.Result);
         TxtAuthor.Text = S.DefaultAuthor;
-        StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath);
+        StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath); UpdateOutButton();
     }
 
     private void MenuFolders_Click(object s, RoutedEventArgs e) => OpenOptions(0);

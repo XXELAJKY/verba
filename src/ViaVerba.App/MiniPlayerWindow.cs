@@ -10,7 +10,8 @@ namespace ViaVerba;
 /// <summary>Mini prehravac pocas diktovania: maly pruh vzdy navrchu. Ovladanie posiela do hlavneho okna.</summary>
 public class MiniPlayerWindow : Window
 {
-    public event Action? Rew, Play, Fw, Rec, StopB, Finish, Done, Expand;
+    public event Action? Rew, Play, Fw, Rec, StopB, Finish, Done, Expand, Output;
+    private readonly Button _out;
     public event Action<FinishTarget>? TargetChanged;
 
     private readonly TextBlock _author = new() { Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xEE, 0xF5)), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -86,6 +87,9 @@ public class MiniPlayerWindow : Window
         var segBox = new StackPanel { Orientation = Orientation.Horizontal };
         _segFons = Seg("NIS FONS", FinishTarget.Fons, segBox); _segPrepis = Seg("Na prepis", FinishTarget.Prepis, segBox); _segDone = Seg("Hotové", FinishTarget.Finished, segBox);
         seg.Children.Add(new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(2), Child = segBox });
+        _out = new Button { Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Kde sa prehráva zvuk: diktafón alebo reproduktory počítača" };
+        _out.Click += (_, _) => Output?.Invoke();
+        seg.Children.Add(_out);
         sp.Children.Add(seg);
 
         _level.Foreground = (Brush)FindResource("Ok"); _level.Background = (Brush)FindResource("BrandSoft");
@@ -116,8 +120,9 @@ public class MiniPlayerWindow : Window
     public void Note(string text) { _note = text; _noteUntil = DateTime.Now.AddSeconds(4); }
 
     public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel,
-        bool hasSession, bool canDone, string? selected)
+        bool hasSession, bool canDone, string? selected, bool dictaphone)
     {
+        _out.Content = dictaphone ? "🎙 Diktafón" : "🔈 Reproduktory";
         _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "");
         _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? "■ Zastavené" : "Pripravené";
         _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));

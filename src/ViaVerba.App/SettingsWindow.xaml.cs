@@ -223,6 +223,18 @@ public partial class SettingsWindow : Window
         _cmbAudio.SelectedIndex = Math.Clamp(Result.AudioDeviceIndex, 0, Math.Max(0, devs.Count - 1));
         h.Children.Add(_cmbAudio);
 
+        h.Children.Add(Label("Výstup „Diktafón“ (reproduktor v mikrofóne)"));
+        var cmbOut = new ComboBox();
+        cmbOut.Items.Add("Automaticky: nájsť mikrofón (RecMic, Olympus, OM System, SpeechMike, Philips)");
+        List<string> outs; try { outs = AudioEngineService.GetOutputDevices(); } catch { outs = new(); }
+        foreach (var o in outs) cmbOut.Items.Add(o);
+        cmbOut.SelectedIndex = Result.DictaphoneOutputName is { } dn && outs.IndexOf(dn) is var oi and >= 0 ? oi + 1 : 0;
+        h.Children.Add(cmbOut);
+        var autoIdx = ViaVerba.Audio.OutputDeviceMatcher.FindDictaphone(outs, null);
+        h.Children.Add(Note(autoIdx >= 0 ? $"Automaticky nájdené: {outs[autoIdx]}" : "Automaticky sa reproduktor mikrofónu teraz nenašiel. Pripojte mikrofón alebo ho vyberte zo zoznamu; inak sa prehráva cez reproduktory počítača."));
+        Check(h, "Prehrávať v diktafóne (predvolené). Prepína sa aj tlačidlom 🎙 Diktafón / 🔈 Reproduktory pri prehrávači.", Result.PlaybackOnDictaphone, v => Result.PlaybackOnDictaphone = v);
+        _commit.Add(() => Result.DictaphoneOutputName = cmbOut.SelectedIndex > 0 ? (string)cmbOut.SelectedItem : null);
+
         var testRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         var btn = new Button { Content = "Otestovať", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line") };
         var pb = new ProgressBar { Width = 160, Height = 10, Maximum = 100, Margin = new Thickness(10, 0, 10, 0) };

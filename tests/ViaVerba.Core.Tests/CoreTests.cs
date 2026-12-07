@@ -457,3 +457,17 @@ public class FonsTests
         Assert.Equal(@"C:\Users\Public\Documents\DSSPlayer\Message\FolderA", new AppSettings().PathOf("fons"));
     }
 }
+
+public class OutputDeviceTests
+{
+    [Fact]
+    public void FindsDictaphoneByNameOrPreference()
+    {
+        var names = new[] { "Reproduktory (Realtek High Defin", "Slúchadlá (USB)", "Reproduktor (RecMic II)" };
+        Assert.Equal(2, ViaVerba.Audio.OutputDeviceMatcher.FindDictaphone(names, null));
+        Assert.Equal(1, ViaVerba.Audio.OutputDeviceMatcher.FindDictaphone(names, "Slúchadlá (USB)"));
+        Assert.Equal(-1, ViaVerba.Audio.OutputDeviceMatcher.FindDictaphone(new[] { "Reproduktory (Realtek)" }, null));
+        Assert.Equal(0, ViaVerba.Audio.OutputDeviceMatcher.FindDictaphone(new[] { "Speaker (Philips SpeechMike III)" }, "neexistuje"));
+        Assert.True(new AppSettings().PlaybackOnDictaphone);
+    }
+}

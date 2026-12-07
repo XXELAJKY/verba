@@ -63,3 +63,5 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - Nový diktát, Ukončiť diktát a Hotové sú obdĺžniky s jemne zaoblenými rohmi; pole Autor je širšie (meno s titulmi).
 
 - **0.5.2**: v mini prehrávači **Ukončiť diktát** uloží diktát do zvoleného cieľa a mini zostane pripravený na ďalší diktát (v lište sa ukáže, kam sa uložil); **Hotové** uloží a prepne do celého okna. V hlavnom okne sa Ukončiť diktát správa ako doteraz.
+- **Výstup zvuku**: tlačidlo **🎙 Diktafón / 🔈 Reproduktory** pri prehrávači aj v mini prehrávači (predvolene diktafón, ako ODMS). Reproduktor mikrofónu sa nájde podľa názvu (RecMic, Olympus, OM System, SpeechMike, Philips) alebo sa vyberie v Nastaveniach mikrofónu; ak sa nenájde, hrá sa cez reproduktory počítača. Prepnutie počas prehrávania pokračuje z tej istej pozície. Neoverené na zariadení.
+- **⚙ pri mikrofóne** (Správca zariadenia) otvorí len nastavenia mikrofónu.

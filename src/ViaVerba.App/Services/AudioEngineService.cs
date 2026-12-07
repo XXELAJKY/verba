@@ -31,6 +31,26 @@ public class AudioEngineService : IDisposable
     public event Action? StateChanged;
     public event Action? PlaybackCompleted;
 
+    /// <summary>Vystupne zariadenie: -1 = predvoleny vystup Windows.</summary>
+    public int OutputDevice { get; private set; } = -1;
+
+    public static List<string> GetOutputDevices()
+    {
+        var list = new List<string>();
+        for (int i = 0; i < WaveOut.DeviceCount; i++) list.Add(WaveOut.GetCapabilities(i).ProductName);
+        return list;
+    }
+
+    /// <summary>Prepne vystup; pri prehravani pokracuje z tej istej pozicie na novom zariadeni.</summary>
+    public void SetOutputDevice(int device)
+    {
+        if (device == OutputDevice) return;
+        OutputDevice = device;
+        if (_audioReader == null || _waveOut == null) return;
+        if (Mode == EngineMode.Playing) StartPlayback();
+        else if (Mode == EngineMode.PausedPlaying) { StartPlayback(play: false); }
+    }
+
     public static List<string> GetInputDevices()
     {
         var list = new List<string>();
@@ -194,7 +214,7 @@ public class AudioEngineService : IDisposable
         StartPlayback();
     }
 
-    private void StartPlayback()
+    private void StartPlayback(bool play = true)
     {
         var old = _waveOut; _waveOut = null;
         if (old != null) { Mode = EngineMode.Idle; try { old.Stop(); } catch { } old.Dispose(); }
@@ -202,10 +222,12 @@ public class AudioEngineService : IDisposable
         var meter = new MeteringSampleProvider(_tempo);
         meter.StreamVolume += (_, e) => { CurrentLevel = e.MaxSampleValues.Length > 0 ? e.MaxSampleValues[0] : 0f; };
 
-        _waveOut = new WaveOutEvent();
+        var wo = new WaveOutEvent { DeviceNumber = OutputDevice };
+        _waveOut = wo;
         _waveOut.Init(meter);
         _waveOut.PlaybackStopped += (_, _) =>
         {
+            if (!ReferenceEquals(wo, _waveOut)) return;   // stary vystup po prepnuti
             if (Mode == EngineMode.Playing)
             {
                 Mode = HasSession ? EngineMode.PausedRecording : EngineMode.Idle;
@@ -214,6 +236,7 @@ public class AudioEngineService : IDisposable
                 PlaybackCompleted?.Invoke();
             }
         };
+        if (!play) { Mode = EngineMode.PausedPlaying; StateChanged?.Invoke(); return; }
         _waveOut.Play();
         Mode = EngineMode.Playing;
         StateChanged?.Invoke();

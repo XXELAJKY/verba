@@ -53,6 +53,11 @@ public class AppSettings
     public FinishTarget EffectiveFinishTarget => FinishTarget == FinishTarget.Fons && !FonsEnabled ? FinishTarget.Finished : FinishTarget;
     public List<FolderPolicy> FolderPolicies { get; set; } = FolderPolicy.Defaults();
 
+    /// <summary>Prehravat cez reproduktor diktafonu (mikrofonu); inak cez predvoleny vystup Windows. Predvolene diktafon (ako ODMS).</summary>
+    public bool PlaybackOnDictaphone { get; set; } = true;
+    /// <summary>Rucne zvolene vystupne zariadenie diktafonu (nazov z Windows); null = najst automaticky.</summary>
+    public string? DictaphoneOutputName { get; set; }
+
     /// <summary>Pri novom diktate zbalit okno do mini prehravaca (vzdy navrchu); po Ukoncit diktat sa otvori cele okno.</summary>
     public bool MiniPlayerOnNew { get; set; } = true;
     /// <summary>Posledna poloha mini prehravaca (null = stred hore).</summary>
