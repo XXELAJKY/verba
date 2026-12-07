@@ -23,6 +23,11 @@ public class DictationItem : INotifyPropertyChanged
     public string FormatLabel { get; set; } = "WAV 16 kHz";
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public List<int> IndexMarkersSec { get; set; } = new();
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string DeviceModel { get; set; } = string.Empty;
+    public string Sha256 { get; set; } = string.Empty;
+    public List<HistoryEntry> History { get; set; } = new();
+    public void AddHistory(string ev, string detail = "") => History.Add(new HistoryEntry { Event = ev, Detail = detail });
 
     public bool IsSelected { get => _isSelected; set { _isSelected = value; OnPropertyChanged(); } }
     public string FileName { get => _fileName; set { _fileName = value; OnPropertyChanged(); } }

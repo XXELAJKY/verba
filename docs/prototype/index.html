@@ -73,7 +73,7 @@ button,select,input{font:inherit;color:inherit}
 .dst select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .dst .acct{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
 .pill.on{background:#dff3e8;color:#1f6b45}
-details{margin-top:12px}summary{cursor:pointer;color:var(--brand)}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:8px}summary{cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:center}details[open] summary{margin-bottom:6px}
 .pane{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
 .pane:last-child{border-right:0}
 .ph{padding:6px 10px;font-weight:600;background:var(--bar);border-bottom:1px solid var(--line);color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px;display:flex;justify-content:space-between;align-items:center}
@@ -98,6 +98,7 @@ tbody tr:focus-visible,.node:focus-visible,.tb:focus-visible,.pb:focus-visible,.
 .pill{font-size:11px;padding:1px 8px;border-radius:10px;background:var(--soft)}.pill.urg{background:var(--accent);color:#1a1a1a;font-weight:600}
 .props{padding:10px;overflow:auto;flex:1}
 .props dl{margin:0;display:grid;grid-template-columns:90px 1fr;gap:6px 8px}.props dt{color:var(--mut)}.props dd{margin:0;overflow-wrap:anywhere}
+.js{font:11px/1.4 ui-monospace,Consolas,monospace;background:var(--bar);border:1px solid var(--line);border-radius:6px;padding:8px;overflow:auto;max-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}.note2{font-size:11px;color:var(--mut);margin-top:4px}
 .hist{margin:8px 0 0;padding:0;list-style:none;font-size:12px;color:var(--mut)}.hist li{padding:3px 0;border-bottom:1px dashed var(--line)}
 .info{height:62px;border-top:1px solid var(--line);padding:6px 12px;background:var(--bar);overflow:auto;color:var(--mut)}
 .status{display:flex;gap:0;border-top:1px solid var(--line);font-size:12px;color:var(--mut);flex-wrap:wrap;background:var(--bar)}
@@ -250,7 +251,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="tp on" id="t1">
       <div class="warn"><b>Na prepis (Via.Scripta)</b> je priečinok, z ktorého Via.Scripta berie nahrávky na prepis. Cestu preberáme z jej nastavení, aby sa diktát po „Do prepisu“ objavil v Prepise aj v Dávke.</div>
       <div class="row"><label>Na prepis</label><input type="text" id="pVs" value="C:\Users\USER\OneDrive\01_Nahravky_WAV"><button class="btn" id="bVs">Načítať z Via.Scripta</button></div>
-      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Nové nahrávky po zastavení ukladať rovno do tohto priečinka</label></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked id="sameIn"> Nové nahrávky ukladať do toho istého priečinka, v ktorom čakajú zvukové záznamy na prepis (vstup Prepisu)</label></div>
       <h4 style="margin:14px 0 4px;color:var(--mut)">Ostatné priečinky</h4>
       <div class="row"><label>Priečinok A</label><input type="text" value="C:\Diktaty\A"></div>
       <div class="row"><label>Priečinok B</label><input type="text" value="C:\Diktaty\B"></div>
@@ -276,15 +277,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="row"><label>Skratky</label><span>Ctrl+Alt+F1 nahrať · F2 pauza · F3 stop · F4 značka</span></div>
     </div>
     <div class="tp" id="t4">
-      <p style="margin:0 0 6px;color:var(--mut)">Kam sa diktáty odosielajú. Pripojené cieľe sa ponúknu v okne Odoslať.</p>
+      <p style="margin:0 0 8px;color:var(--mut)">Rozbaľte len to, čo používate. Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) nepotrebuje prihlásenie v Via.Verba: stačí cesta k priečinku, ktorý už synchronizuje Windows.</p>
       <div id="dest"></div>
-      <div class="warn">Diktáty sú citlivé dáta. Pri cloude je šifrovanie AES-256 predvolene zapnuté a heslo súboru sa neposiela s ním. Účty sa pripájajú cez prihlásenie poskytovateľa, heslá sa neukladajú v nastaveniach.</div>
-      <div class="row"><label><input type="checkbox" checked id="encDef"> Šifrovať AES-256 (.venc)</label><label><input type="checkbox" checked> Pribaliť XML s metadátami</label></div>
-      <details><summary>Podrobnosti e-mailu a FTP</summary>
-        <div class="row"><label>Server SMTP</label><input type="text" value="smtp.priklad.test"></div>
-        <div class="row"><label>Od / Komu</label><input type="text" value="autor@priklad.test"><input type="text" value="pisarka@priklad.test"></div>
-        <div class="row"><label>Adresa FTP</label><input type="text" value="ftp://ftp.priklad.test/diktaty"></div>
-      </details>
+      <div class="row" style="margin-top:12px"><label><input type="checkbox" checked id="encDef"> Šifrovať AES-256 (.venc)</label><label><input type="checkbox" checked> Pribaliť aj XML pre ODMS (JSON s vlastnosťami ide vždy)</label></div>
+      <div class="warn">Diktáty sú zdravotné dáta. Pri odoslaní mimo pracovisko odporúčame šifrovanie. Heslo súboru sa neposiela spolu s ním.</div>
     </div>
   </div>
   <div class="df"><button class="btn" data-close>Zrušiť</button><button class="btn pri" data-close>OK</button></div>
@@ -362,8 +358,10 @@ function renderList(){const tb=$('#list');tb.innerHTML='';
   const pick=()=>{stopPlay();sel=i;render()};tr.onclick=pick;tr.ondblclick=()=>{pick();togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
  if(!rows.length)tb.innerHTML='<tr><td colspan="8" style="color:var(--mut);padding:16px">Žiadne diktáty.</td></tr>';
  $('#sCount').textContent=rows.length}
+function metaJson(i){i.id=i.id||Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('');
+ return JSON.stringify({SchemaVersion:1,Id:i.id,FileName:i.n,Author:i.a,RecordType:i.w,Priority:i.p,Status:i.s,Note:i.cm,DurationSeconds:i.d,SampleRate:16000,Channels:1,DeviceModel:'RecMic II RM-4110S',IndexMarkersSec:i.m,Sha256:'(počíta sa po nahratí)',History:i.h},null,2)}
 function renderProps(){const p=$('#props');if(!sel){p.innerHTML='<span style="color:var(--mut)">Nič nie je vybrané.</span>';$('#info').textContent='Informácie: vyberte diktát v zozname.';return}
- p.innerHTML=`<dl><dt>Súbor</dt><dd>${esc(sel.n)}</dd><dt>Autor</dt><dd>${esc(sel.a)}</dd><dt>Typ práce</dt><dd>${esc(sel.w)}</dd><dt>Priorita</dt><dd>${sel.p}</dd><dt>Stav</dt><dd>${sel.s}</dd><dt>Dĺžka</dt><dd>${fmt(sel.d)}</dd><dt>Formát</dt><dd>WAV 16 kHz mono</dd><dt>Značky</dt><dd>${sel.m.length?sel.m.map(fmt).join(', '):'žiadne'}</dd></dl><h4 style="margin:14px 0 4px">História</h4><ul class="hist">${sel.h.map(h=>'<li>'+esc(h)+'</li>').join('')}</ul>`;
+ p.innerHTML=`<dl><dt>Súbor</dt><dd>${esc(sel.n)}</dd><dt>Autor</dt><dd>${esc(sel.a)}</dd><dt>Typ práce</dt><dd>${esc(sel.w)}</dd><dt>Priorita</dt><dd>${sel.p}</dd><dt>Stav</dt><dd>${sel.s}</dd><dt>Dĺžka</dt><dd>${fmt(sel.d)}</dd><dt>Formát</dt><dd>WAV 16 kHz mono</dd><dt>Značky</dt><dd>${sel.m.length?sel.m.map(fmt).join(', '):'žiadne'}</dd></dl><h4 style="margin:14px 0 4px">História</h4><ul class="hist">${sel.h.map(h=>'<li>'+esc(h)+'</li>').join('')}</ul><details><summary>Súbor vlastností (.json)</summary><pre class="js">${esc(metaJson(sel))}</pre><div class="note2">Ide vždy spolu s WAV: do Prepisu, Dávky aj cloudu.</div></details>`;
  $('#info').textContent='Komentár: '+(sel.cm||'(bez komentára)');$('#prio').value=sel.p;$('#cmt').value=sel.cm;drawTicks();setSeekMax()}
 function render(){renderTree();renderList();renderProps();updTime()}
 function refresh(){render();toast('Obnovené.')}
@@ -410,15 +408,25 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-4]$/.test(
 function del(){if(rec||!needSel())return;sel.f='Kôš';sel.h.push('Presunuté do koša');sel=null;render()}
 $('#tDel').onclick=del;$('#tRef').onclick=refresh;
 $('#tFin').onclick=()=>{if(!needSel())return;sel.f='Hotové';sel.s='Spracované';sel.h.push('Dokončené');sel=null;render();toast('Presunuté do Hotových.')};
-const DEST=[{k:'E-mail',on:true,acct:'pisarka@priklad.test'},{k:'FTP',on:true,acct:'ftp.priklad.test/diktaty'},{k:'OneDrive',on:false,cloud:1,note:'Microsoft'},{k:'Dropbox',on:false,cloud:1,note:'Dropbox'},{k:'Nextcloud',on:false,cloud:1,note:'adresa servera a heslo aplikácie (WebDAV)'},{k:'Google Drive',on:false,cloud:1,note:'Google'}];
-function renderDest(){const d=$('#dest');d.innerHTML='';DEST.forEach(x=>{const r=document.createElement('div');r.className='dst';
- r.innerHTML='<b>'+x.k+'</b><span class="pill '+(x.on?'on':'')+'">'+(x.on?'pripojené':'nepripojené')+'</span><span class="acct">'+(x.on?(x.acct||''):(x.note?'Prihlásenie: '+x.note:'nenastavené'))+'</span>';
- const b=document.createElement('button');b.className='btn';b.textContent=x.on?'Odpojiť':'Pripojiť';b.onclick=()=>{x.on=!x.on;if(x.on&&x.cloud)x.acct=x.k==='Nextcloud'?'cloud.priklad.test · /Diktaty':'autor@priklad.test · /Diktaty';toast(x.on?'Ukážka: prihlásenie cez '+x.k+' prebehlo.':x.k+' odpojené.');renderDest()};r.appendChild(b);d.appendChild(r)})}
-function send(v){if(!needSel())return;const sl=$('#via');sl.innerHTML='';DEST.forEach(x=>{const o=document.createElement('option');o.value=x.k;o.disabled=!x.on;o.textContent=x.k+(x.on?'':' (nepripojené)');sl.appendChild(o)});
+const DEST=[
+ {k:'E-mail',t:'mail',on:true,f:[['Server SMTP','smtp.priklad.test'],['Od','autor@priklad.test'],['Komu','pisarka@priklad.test']]},
+ {k:'FTP',t:'ftp',on:true,f:[['Adresa FTP','ftp://ftp.priklad.test/diktaty'],['Používateľ','autor']]},
+ {k:'OneDrive',t:'path',on:true,path:'C:\\Users\\USER\\OneDrive\\Odoslane_Diktaty'},
+ {k:'Google Drive',t:'path',on:false,path:''},
+ {k:'Dropbox',t:'path',on:false,path:''},
+ {k:'Nextcloud',t:'path',on:false,path:''}];
+function renderDest(){const d=$('#dest');d.innerHTML='';DEST.forEach(x=>{const det=document.createElement('details');const sm=document.createElement('summary');
+ const chip=document.createElement('span');chip.className='pill';sm.append(x.k+(x.t==='path'?' · synchronizovaný priečinok  ':'  '),chip);det.appendChild(sm);
+ const upd=()=>{chip.textContent=x.on?'nastavené':'nenastavené';chip.className='pill '+(x.on?'on':'')};
+ if(x.t==='path'){const r=document.createElement('div');r.className='row';r.innerHTML='<label>Cesta</label>';const i=document.createElement('input');i.type='text';i.value=x.path;i.placeholder='C:\\Users\\…\\'+x.k+'\\Diktaty';i.setAttribute('aria-label','Cesta '+x.k);
+  i.oninput=()=>{x.path=i.value.trim();x.on=!!x.path;upd()};const b=document.createElement('button');b.className='btn';b.textContent='Vybrať…';b.onclick=()=>toast('Ukážka: výber priečinka.');r.append(i,b);det.appendChild(r)}
+ else{x.f.forEach(([l,v])=>{const r=document.createElement('div');r.className='row';r.innerHTML='<label>'+l+'</label>';const i=document.createElement('input');i.type='text';i.value=v;i.setAttribute('aria-label',l);r.appendChild(i);det.appendChild(r)})}
+ upd();d.appendChild(det)})}
+function send(v){if(!needSel())return;const sl=$('#via');sl.innerHTML='';DEST.forEach(x=>{const o=document.createElement('option');o.value=x.k;o.disabled=!x.on;o.textContent=x.k+(x.on?'':' (nenastavené)');sl.appendChild(o)});
  const first=DEST.find(x=>x.on&&(!v||x.k===v));sl.value=first?first.k:'';$('#sendTxt').textContent=sel.n;$('#dSend').showModal()}
 $('#tSend').onclick=()=>send();
 $('#tTo').onclick=()=>{if(rec||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané do prepisu (Via.Scripta)');const n=sel.n;sel=null;folder='Prepis';render();toast('Odovzdané Via.Scripta: '+n)};
-$('#doSend').onclick=()=>{const v=$('#via').value;if(!v){toast('Pripojte cieľ v Možnosti → Odoslanie a cloud.');return}$('#dSend').close();$('#sSend').textContent='Odosielam: '+v+'…';setTimeout(()=>{$('#sSend').textContent='Ukážka: nič sa neodoslalo ('+v+').';if(sel)sel.h.push('Odoslanie: '+v+' (ukážka)');renderProps()},900)};
+$('#doSend').onclick=()=>{const v=$('#via').value;if(!v){toast('Nastavte cieľ v Možnosti → Odoslanie a cloud.');return}$('#dSend').close();$('#sSend').textContent='Odosielam: '+v+'…';setTimeout(()=>{$('#sSend').textContent='Ukážka: nič sa neodoslalo ('+v+').';if(sel)sel.h.push('Odoslanie: '+v+' (ukážka)');renderProps()},900)};
 $('#bVs').onclick=()=>toast('Ukážka: cesta načítaná z nastavení Via.Scripta.');
 ['fNew','fAdd','fRem','fRen','fSet'].forEach(id=>$('#'+id).onclick=()=>id==='fSet'?$('#dOpt').showModal():toast('Ukážka: správa priečinkov.'));
 $('#dSet').onclick=()=>{$('#dOpt').showModal();tab('t2')};$('#bOpt').onclick=()=>$('#dOpt').showModal();

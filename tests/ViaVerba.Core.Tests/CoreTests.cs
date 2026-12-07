@@ -110,5 +110,42 @@ public class ImportDeliveryTests
         var xml = File.ReadAllText(pkg.ManifestPath);
         Assert.Contains("<Mark>2</Mark>", xml);
         Assert.Contains("<Encrypted>true</Encrypted>", xml);
+        // subor vlastnosti .json ide vzdy s balikom a da sa nacitat naspat
+        var back = System.Text.Json.JsonSerializer.Deserialize<DictationMetadata>(File.ReadAllText(pkg.MetadataPath))!;
+        Assert.Equal(meta.Id, back.Id);
+        Assert.Equal(DictationMetadata.CurrentSchema, back.SchemaVersion);
+        Assert.Equal(3, pkg.Files.Count());
+    }
+
+    [Fact]
+    public async Task FolderSenderCopiesAllFilesAtomically()
+    {
+        var d = Tmp();
+        var wav = Path.Combine(d, "x.wav"); File.WriteAllBytes(wav, new byte[100]);
+        var pkg = PackageBuilder.Build(wav, new DictationMetadata { FileName = "x.wav" }, Path.Combine(d, "w"), null, includeXml: false);
+        var target = Path.Combine(d, "cloud");
+        await new FolderSender(target).SendAsync(pkg);
+        Assert.True(File.Exists(Path.Combine(target, "x.wav")));
+        Assert.True(File.Exists(Path.Combine(target, "x.json")));
+        Assert.Empty(Directory.GetFiles(target, "*.part"));
+    }
+
+    [Fact]
+    public void StorageStampsHashAndKeepsHistoryOnMove()
+    {
+        var root = Tmp();
+        var settings = new ViaVerba.Services.SettingsService();
+        var cur = settings.Current;
+        cur.FolderAPath = Path.Combine(root, "A"); cur.FinishedPath = Path.Combine(root, "F");
+        Directory.CreateDirectory(cur.FolderAPath); Directory.CreateDirectory(cur.FinishedPath);
+        var wav = Path.Combine(cur.FolderAPath, "t.wav"); File.WriteAllBytes(wav, new byte[64]);
+        var st = new ViaVerba.Services.DictationStorageService(settings);
+        var item = st.LoadSingleItem(wav, "folderA");
+        st.StampIntegrity(item);
+        st.MoveItemToFolder(item, "finished");
+        var reloaded = st.LoadSingleItem(item.FullWavPath, "finished");
+        Assert.Equal(64, reloaded.Sha256.Length);
+        Assert.Equal(item.Id, reloaded.Id);
+        Assert.Contains(reloaded.History, h => h.Event == "Presunute");
     }
 }

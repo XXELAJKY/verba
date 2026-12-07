@@ -62,8 +62,20 @@ public class DictationStorageService
             DurationSeconds = durationSec,
             FormatLabel = fmtLabel,
             CreatedAt = meta?.CreatedAt ?? File.GetCreationTime(wavPath),
-            IndexMarkersSec = meta?.IndexMarkersSec ?? new List<int>()
+            IndexMarkersSec = meta?.IndexMarkersSec ?? new List<int>(),
+            Id = meta?.Id ?? Guid.NewGuid().ToString("N"),
+            DeviceModel = meta?.DeviceModel ?? string.Empty,
+            Sha256 = meta?.Sha256 ?? string.Empty,
+            History = meta?.History ?? new List<HistoryEntry>()
         };
+    }
+
+    /// <summary>Spocita SHA-256 WAV a ulozi ho do vlastnosti (kontrola nezmenenosti pri prenose do prepisu a cloudu).</summary>
+    public void StampIntegrity(DictationItem item)
+    {
+        using var f = File.OpenRead(item.FullWavPath);
+        item.Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f)).ToLowerInvariant();
+        SaveMetadata(item);
     }
 
     public void SaveMetadata(DictationItem item)
@@ -86,7 +98,11 @@ public class DictationStorageService
             Channels = _settings.Current.Channels,
             DurationSeconds = Math.Round(item.DurationSeconds, 2),
             CreatedAt = item.CreatedAt,
-            IndexMarkersSec = item.IndexMarkersSec
+            IndexMarkersSec = item.IndexMarkersSec,
+            Id = item.Id,
+            DeviceModel = item.DeviceModel,
+            Sha256 = item.Sha256,
+            History = item.History
         };
         return JsonSerializer.Serialize(meta, JsonOpts);
     }
@@ -110,6 +126,7 @@ public class DictationStorageService
         item.FullWavPath = destWav;
         item.FileName = Path.GetFileName(destWav);
         item.FolderKey = targetFolderKey;
+        item.AddHistory("Presunute", targetFolderKey);
 
         if (targetFolderKey == "finished") item.Status = "Spracovane";
         if (targetFolderKey == "archive") item.Status = "Archivovane";

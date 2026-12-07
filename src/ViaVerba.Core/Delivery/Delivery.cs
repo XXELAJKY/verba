@@ -8,7 +8,11 @@ using ViaVerba.Models;
 namespace ViaVerba.Delivery;
 
 /// <summary>Balik na odoslanie: zvukovy subor (volitelne zasifrovany) + XML manifest s metadatami.</summary>
-public record DictationPackage(string AudioPath, string ManifestPath, bool Encrypted);
+/// <summary>Zvuk (volitelne .venc) + subor vlastnosti .json (vzdy) + volitelny XML manifest.</summary>
+public record DictationPackage(string AudioPath, string MetadataPath, string? ManifestPath, bool Encrypted)
+{
+    public IEnumerable<string> Files => new[] { AudioPath, MetadataPath, ManifestPath }.Where(f => !string.IsNullOrEmpty(f))!;
+}
 
 public static class PackageBuilder
 {
@@ -27,16 +31,22 @@ public static class PackageBuilder
             new XElement("IndexMarkersSec", meta.IndexMarkersSec.Select(m => new XElement("Mark", m)))
         )).ToString();
 
-    public static DictationPackage Build(string wavPath, DictationMetadata meta, string workDir, string? password)
+    public static DictationPackage Build(string wavPath, DictationMetadata meta, string workDir, string? password, bool includeXml = true)
     {
         Directory.CreateDirectory(workDir);
         bool enc = !string.IsNullOrEmpty(password);
         var audio = Path.Combine(workDir, Path.GetFileName(wavPath) + (enc ? ".venc" : ""));
         if (enc) DictationCrypto.EncryptFile(wavPath, audio, password!);
         else File.Copy(wavPath, audio, true);
-        var manifest = Path.Combine(workDir, Path.GetFileNameWithoutExtension(wavPath) + ".xml");
-        File.WriteAllText(manifest, BuildManifest(meta, enc));
-        return new DictationPackage(audio, manifest, enc);
+        var json = Path.Combine(workDir, Path.GetFileNameWithoutExtension(wavPath) + ".json");
+        File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(meta, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        string? manifest = null;
+        if (includeXml)
+        {
+            manifest = Path.Combine(workDir, Path.GetFileNameWithoutExtension(wavPath) + ".xml");
+            File.WriteAllText(manifest, BuildManifest(meta, enc));
+        }
+        return new DictationPackage(audio, json, manifest, enc);
     }
 }
 
@@ -52,8 +62,7 @@ public class EmailSender : IDictationSender
     public async Task SendAsync(DictationPackage package, CancellationToken ct = default)
     {
         using var msg = new MailMessage(_o.From, _o.To) { Subject = $"Diktat {Path.GetFileName(package.AudioPath)}", Body = "Diktat v prilohe." };
-        msg.Attachments.Add(new Attachment(package.AudioPath));
-        msg.Attachments.Add(new Attachment(package.ManifestPath));
+        foreach (var f in package.Files) msg.Attachments.Add(new Attachment(f));
         using var smtp = new SmtpClient(_o.Host, _o.Port) { EnableSsl = _o.UseSsl };
         if (!string.IsNullOrEmpty(_o.User)) smtp.Credentials = new NetworkCredential(_o.User, _o.Password);
         await smtp.SendMailAsync(msg, ct);
@@ -69,7 +78,7 @@ public class FtpSender : IDictationSender
 
     public async Task SendAsync(DictationPackage package, CancellationToken ct = default)
     {
-        foreach (var path in new[] { package.AudioPath, package.ManifestPath })
+        foreach (var path in package.Files)
         {
             var url = _o.BaseUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(Path.GetFileName(path));
             var req = (FtpWebRequest)WebRequest.Create(url);
