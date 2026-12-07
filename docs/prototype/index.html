@@ -138,6 +138,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .tn.flash{animation:fl 1.6s ease 1}@keyframes fl{0%,60%{background:#fff3b0}100%{background:transparent}}
 .tpath{font:11px ui-monospace,Consolas,monospace;color:var(--mut);padding:2px 10px 8px}
 .rdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-right:5px;animation:bl 1s infinite}@keyframes bl{50%{opacity:.25}}
+
+.tr .grp{display:flex;align-items:center;gap:6px}
+.tr .gap{width:18px}
+.newd{height:36px;border:0;border-radius:18px;background:var(--rec);color:#fff;font-weight:600;padding:0 14px;cursor:pointer;margin-right:10px;white-space:nowrap}
+.newd:disabled{opacity:.45;cursor:not-allowed}
+.fin{height:36px;border:0;border-radius:18px;background:var(--rec);color:#fff;font-weight:600;padding:0 14px;cursor:pointer;white-space:nowrap;line-height:1.05}
+.fin small{display:block;font-weight:400;font-size:10px;opacity:.85}
+.fin:disabled,.pb:disabled{opacity:.4;cursor:not-allowed}
+.tg2{height:32px;border-radius:16px;padding:0 12px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;white-space:nowrap;font-weight:600}
+.tg2[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.tg2.fons[aria-pressed=true]{background:#2f5d8a;border-color:#2f5d8a}
+.tg2 .st{font-weight:400;font-size:11px;margin-left:4px;opacity:.85}
+.r1 .seek{min-width:180px;flex:1}
 </style>
 </head>
 <body>
@@ -157,27 +170,24 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <button class="at" role="tab" data-x="odo">Odoslanie a cloud</button>
     <button class="at" role="tab" data-x="nas">Nastavenia</button>
     <button class="at" role="tab" data-x="O programe">O programe</button>
-    <span class="kb">Ctrl+Alt+F1 nahrať · F2 pauza · F3 stop · F4 značka</span>
+    <span class="kb">Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span>
   </div>
 
-  <div class="menubar" id="menubar" role="menubar"></div>
-
   <div class="tool" role="toolbar" aria-label="Štandardný panel">
-        <button class="tb" id="tDel">Zmazať</button>
-    <button class="tb" id="tRef">Obnoviť</button>
+    <button class="tb" id="tSend">⇪ Odoslať…</button>
+    <button class="tb" id="tFons">→ NIS FONS</button>
     <span class="sep"></span>
     <button class="tb" id="tMark">⚑ Značka</button>
-    <span class="sep"></span>
-    <button class="tb" id="tTo">→ Do prepisu</button>
-    <button class="tb" id="tSend">⇪ Odoslať…</button>
+    <button class="tb" id="tDel">Zmazať</button>
     <span class="sep"></span>
     <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor"><option>Autor Test</option><option>Autor Dva</option></select></label>
-    <div class="bigs"><button class="big" id="tNew"><span>●</span>Nový diktát</button><button class="big g" id="tFin"><span>✓</span>Hotové</button></div>
+    <div class="bigs"><button class="big" id="tFin"><span>→</span>Na prepis</button></div>
   </div>
 
   <div class="play">
     <div class="r1">
-      <div class="tr" role="group" aria-label="Prehrávanie">
+      <div class="tr" role="group" aria-label="Diktovanie a prehrávanie">
+        <button class="newd" id="tNew" title="Nový diktát (Ctrl+Alt+F1)">● Nový diktát</button>
         <button class="pb" id="pStart" title="Na začiatok">⏮</button>
         <button class="pb" id="pPrev" title="Predošlá značka">⏪︎</button>
         <button class="pb" id="pRew" title="Pretočiť späť">◀◀</button>
@@ -185,8 +195,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="pb" id="pFf" title="Pretočiť vpred">▶▶</button>
         <button class="pb" id="pNext" title="Ďalšia značka">⏩︎</button>
         <button class="pb" id="pEnd" title="Na koniec">⏭</button>
-        <button class="pb rec" id="pRec" title="Nahrávať" hidden>●</button>
-        <button class="tb" id="pStop" title="Finish dictation: uloží diktát do zvoleného priečinka" hidden style="background:var(--ok);color:#fff;border-color:var(--ok);margin-left:6px">■ Ukončiť diktát</button>
+        <button class="pb rec" id="pRec" title="Nahrávať od pozície" disabled>●</button>
+        <button class="pb" id="pStopB" title="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený" disabled>■</button>
+        <button class="fin" id="pStop" title="Finish dictation (Ctrl+Alt+F3)" disabled>Ukončiť diktát<small>Finish dictation</small></button>
+        <span class="gap"></span>
+        <button class="tg2 fons" id="tgFons" aria-pressed="true" title="Po ukončení poslať kópiu do NIS STAPRO FONS Enterprise">NIS FONS<span class="st">zap.</span></button>
+        <button class="tg2" id="tgPrepis" aria-pressed="true" title="Zapnuté: diktát ide Na prepis. Vypnuté: do Hotových.">Na prepis<span class="st">zap.</span></button>
       </div>
       <div class="seek"><div class="ticks" id="ticks"></div><input type="range" id="seek" min="0" max="100" value="0" aria-label="Poloha"></div>
       <div class="time" id="time">00:00:00 / 00:00:00</div>
@@ -195,13 +209,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <label>Priorita <select id="prio"><option>Normálna</option><option>Statim (!)</option></select></label>
       <label>Komentár <input type="text" id="cmt" size="22" placeholder="Pokyn pre prepis"></label>
       <label>Rýchlosť <select id="speed"><option value="0.7">0,7×</option><option value="1" selected>1,0×</option><option value="1.3">1,3×</option><option value="1.6">1,6×</option><option value="2">2,0×</option></select></label>
-      <label>Po ukončení uložiť do <select id="saveTo"><option value="A">Priečinok A</option><option value="B">Priečinok B</option><option value="Prepis">Na prepis · Via.Scripta</option></select></label>
       <label id="recModeL" hidden>Nahrávanie <select id="recMode"><option>Prepísať od pozície</option><option>Vložiť na pozíciu</option><option>Pripojiť na koniec</option></select></label>
       <label><input type="checkbox" id="nc" checked> Potlačenie šumu</label>
       <label>Tón <select><option>Neutrálny</option><option>Jasný</option><option>Hlboký</option></select></label>
       <label>Hlasitosť <input type="range" min="0" max="100" value="70" aria-label="Hlasitosť" style="width:80px;accent-color:var(--brand)"></label>
       <span class="meter" aria-label="Úroveň"><i id="lv"></i></span>
-      <button class="tb" id="bOpt">⚙ Možnosti</button>
     </div>
   </div>
 
@@ -290,7 +302,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="tp" id="t3">
       <div class="row"><label>Predvolený autor</label><input type="text" value="Autor Test"></div>
       <div class="row"><label>Formát nahrávky</label><select><option>WAV 16 kHz mono (odporúčané)</option><option>WAV 22 kHz mono</option></select></div>
-      <div class="row"><label>Skratky</label><span>Ctrl+Alt+F1 nahrať · F2 pauza · F3 stop · F4 značka</span></div>
+      <div class="row"><label>Skratky</label><span>Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span></div>
     </div>
     <div class="tp" id="t4">
       <p style="margin:0 0 8px;color:var(--mut)">Rozbaľte len to, čo používate. Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) nepotrebuje prihlásenie v Via.Verba: stačí cesta k priečinku, ktorý už synchronizuje Windows.</p>
@@ -344,7 +356,8 @@ const TREE=[
  {k:'A',l:'Priečinok A',path:'\\Diktaty\\A',kids:[['A/Autor Test','Autor Test'],['A/Autor Dva','Autor Dva']]},
  {k:'B',l:'Priečinok B',path:'\\Diktaty\\B'},
  {g:'Výstup'},
- {k:'Prepis',l:'Na prepis · Via.Scripta',vs:1,path:'\\01_Nahravky_WAV (prevzaté z Via.Scripta)'},
+ {k:'Prepis',l:'Na prepis',vs:1,path:'\\01_Nahravky_WAV (vstup Prepisu)'},
+ {k:'FONS',l:'NIS FONS Enterprise',path:'C:\\Users\\Public\\Documents\\DSSPlayer\\Message\\FolderA'},
  {k:'Hotové',l:'Hotové',path:'\\Diktaty\\Hotove'},
  {k:'Archív',l:'Archív',path:'\\Diktaty\\Archiv'},
  {k:'Kôš',l:'Kôš',path:'\\Diktaty\\Kos'}];
@@ -353,25 +366,7 @@ const inF=(i,k)=>i.f===k||i.f.startsWith(k+'/');
 let folder='A',sel=null,flt='';
 items.forEach(i=>i.h=['Vytvorené · '+i.c]);
 
-// ---- menu
-const MENUS={
- 'Súbor':[['Import súborov…',()=>$('#dImp').showModal(),'Ctrl+I'],['Odoslať…',()=>send(),'Ctrl+Enter'],['Do prepisu',()=>$('#tTo').click()],['-'],['Koniec',()=>toast('Ukážka: aplikácia sa nezatvára.')]],
- 'Priečinok':[['Nový priečinok',()=>toast('Ukážka: nový priečinok.')],['Pridať priečinok',()=>toast('Ukážka: pridať priečinok.')],['Nastavenia priečinka',()=>$('#dOpt').showModal()]],
- 'Úpravy':[['Nový diktát',()=>startRec(),'Ctrl+N'],['Vložiť/zmazať značku',()=>mark(),'F4'],['Zmazať',()=>del(),'Del']],
- 'Zobraziť':[['Panel prehrávania',()=>toast('Ukážka: prepnutie panela.')],['Vlastnosti',()=>{const p=$('.body .pane:nth-child(3)');p.style.display=p.style.display==='none'?'':'none'}],['Obnoviť',()=>refresh(),'F5']],
- 'Prehrať':[['Prehrať / pauza',()=>togglePlay(),'Medzerník'],['Na začiatok',()=>seekTo(0)],['Na koniec',()=>seekTo(1e9)]],
- 'Nástroje':[['Možnosti…',()=>$('#dOpt').showModal()],['Test mikrofónu',()=>{$('#dOpt').showModal();tab('t2')}]],
- 'Zariadenie':[['Nastavenia zariadenia',()=>{$('#dOpt').showModal();tab('t2')}],['Synchronizovať čas',()=>toast('RecMic nemá hodiny.')]],
- 'Pomocník':[['O programe',()=>toast('Via.Verba · prototyp')]]};
-const mb=$('#menubar');
-Object.keys(MENUS).forEach(k=>{const w=document.createElement('div');const b=document.createElement('button');b.className='mb';b.textContent=k;b.setAttribute('aria-expanded','false');b.setAttribute('aria-haspopup','true');
- const m=document.createElement('div');m.className='menu';
- MENUS[k].forEach(it=>{if(it[0]==='-'){m.appendChild(document.createElement('hr'));return}const x=document.createElement('button');x.innerHTML='<span>'+it[0]+'</span><kbd>'+(it[2]||'')+'</kbd>';x.onclick=()=>{closeMenus();it[1]()};m.appendChild(x)});
- b.onclick=e=>{e.stopPropagation();const open=m.classList.contains('on');closeMenus();if(!open){m.classList.add('on');b.setAttribute('aria-expanded','true');m.style.left=b.offsetLeft+'px'}};
- w.appendChild(b);w.appendChild(m);w.style.display='contents';mb.appendChild(w)});
-function closeMenus(){$$('.menu').forEach(m=>m.classList.remove('on'));$$('.mb').forEach(b=>b.setAttribute('aria-expanded','false'))}
-document.addEventListener('click',closeMenus);
-
+function closeMenus(){}
 // ---- strom, zoznam, vlastnosti
 function renderTree(){const t=$('#folders');t.innerHTML='';let cur=null;
  const node=(k,l,cls,kids,depth)=>{const d=document.createElement('div');d.className='tn '+cls+(flashK===k?' flash':'');d.setAttribute('role','treeitem');d.setAttribute('aria-selected',k===folder);d.style.paddingLeft=(depth*18+2)+'px';
@@ -389,7 +384,7 @@ function renderTree(){const t=$('#folders');t.innerHTML='';let cur=null;
 function renderList(){const tb=$('#list');tb.innerHTML='';
  const rows=items.filter(i=>inF(i,folder)&&(i.n+i.a+i.w).toLowerCase().includes(flt));
  rows.forEach(i=>{const tr=document.createElement('tr');tr.tabIndex=0;if(i===sel)tr.className='sel';
-  tr.innerHTML=`<td>${i.s==='Rozpracované'?'<span class="rdot"></span>':i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
+  tr.innerHTML=`<td>${i.f==='FONS'?'⏳':i.s==='Rozpracované'?'<span class="rdot"></span>':i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
   const pick=()=>{if(sess&&i!==sess){toast('Najprv ukončite diktát.');return}stopPlay();sel=i;render()};tr.onclick=pick;tr.ondblclick=()=>{pick();togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
  if(!rows.length)tb.innerHTML='<tr><td colspan="8" style="color:var(--mut);padding:16px">Žiadne diktáty.</td></tr>';
  $('#sCount').textContent=rows.length}
@@ -421,29 +416,37 @@ $('#pPrev').onclick=()=>{if(!needSel())return;const p=sel.m.filter(m=>m<pos-1);s
 $('#pNext').onclick=()=>{if(!needSel())return;const n=sel.m.filter(m=>m>pos+1);seekTo(n.length?n[0]:sel.d)};
 $('#seek').oninput=e=>{if(!rec)seekTo(+e.target.value)};
 
-// ---- nahrávanie: relácia diktátu (ako v ODMS): nahrávanie, pauza, návrat, prehranie, pokračovanie, Ukončiť diktát
+// ---- nahrávanie: Nový diktát → nahrávanie, ■ Stop (diktát zostáva otvorený), ● pokračovať, Ukončiť diktát
 let rec=false,sess=null,recT=0,recIv=null,recStart=0,dBase=0,recEl=0;
-function sessUi(on){$('#pRec').hidden=!on;$('#pStop').hidden=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tFin').disabled=on}
+const onPrepis=()=>$('#tgPrepis').getAttribute('aria-pressed')==='true', onFons=()=>$('#tgFons').getAttribute('aria-pressed')==='true';
+function tgl(id,lbl){const b=$('#'+id);const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.querySelector('.st').textContent=on?'zap.':'vyp.';updFin();toast(lbl(on))}
+function updFin(){const p=onPrepis();$('#tFin').innerHTML=p?'<span>→</span>Na prepis':'<span>✓</span>Hotové';$('#tgPrepis').title=p?'Zapnuté: po ukončení ide diktát Na prepis':'Vypnuté: po ukončení ide diktát do Hotových'}
+$('#tgPrepis').onclick=()=>tgl('tgPrepis',on=>on?'Ukončený diktát pôjde Na prepis.':'Ukončený diktát pôjde do Hotových.');
+$('#tgFons').onclick=()=>tgl('tgFons',on=>on?'Ukončený diktát sa pošle aj do NIS FONS.':'Do NIS FONS sa tento diktát nepošle.');
+function sessUi(on){$('#pRec').disabled=!on;$('#pStopB').disabled=!on;$('#pStop').disabled=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tFin').disabled=on}
 function startRec(){if(sess)return;stopPlay();const now=new Date();
  sess={n:'Dict_2026-12-07_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.wav',a:$('#author').value,w:'Diktát',p:$('#prio').value,s:'Rozpracované',d:0,f:'Work',c:'07.12.2026 '+pad(now.getHours())+':'+pad(now.getMinutes()),m:[],cm:$('#cmt').value,h:['Nahrávanie spustené · mikrofón']};
- items.unshift(sess);folder='Work';sel=sess;pos=0;sessUi(true);beginSeg(true);render();toast('Nahrávam. Pauza: návrat, prehranie, pokračovanie. Na konci „Ukončiť diktát“.')}
+ items.unshift(sess);folder='Work';sel=sess;pos=0;sessUi(true);beginSeg(true);render();toast('Nahrávam. ■ Stop, pretáčanie, prehranie, ● pokračovať. Na konci „Ukončiť diktát“.')}
 function beginSeg(first){const mode=$('#recMode').selectedIndex;dBase=sess.d;recStart=(first||mode===2)?sess.d:Math.min(pos,sess.d);recEl=0;recT=recStart;rec=true;
- $('#pRec').textContent='❚❚';$('#pPlay').textContent='▶';$('#seek').disabled=true;$('#sMode').innerHTML='<span class="live">● Nahrávam</span>';hs('Nahráva',1);
+ $('#pPlay').textContent='▶';$('#seek').disabled=true;$('#sMode').innerHTML='<span class="live">● Nahrávam</span>';hs('Nahráva',1);
  clearInterval(recIv);recIv=setInterval(()=>{recEl+=0.1;recT=recStart+recEl;sess.d=mode===0?Math.max(dBase,recT):dBase+recEl;$('#lv').style.width=(20+Math.random()*60)+'%';updTime()},100)}
-function pauseRec(){if(!sess)return;if(rec){rec=false;clearInterval(recIv);pos=recT;$('#lv').style.width='0';$('#pRec').textContent='●';$('#seek').disabled=false;$('#sMode').textContent='Diktát: pozastavené (môžete pretáčať, prehrať a pokračovať ●)';hs('Pripravený',0);renderProps();renderList();updTime()}
- else{stopPlay();beginSeg(false)}}
-function stopRec(){if(!sess)return;if(rec)pauseRec();stopPlay();const to=$('#saveTo').value;const it=sess;sess=null;it.f=to;it.s=to==='Prepis'?'Čaká na prepis':'Nové';it.d=Math.max(1,Math.round(it.d));it.h.push('Diktát ukončený','Uložené do: '+(to==='Prepis'?'Na prepis (Via.Scripta)':'Priečinok '+to));
- sessUi(false);folder=to;flashK=to;sel=it;pos=0;$('#seek').disabled=false;$('#sMode').textContent='Pripravené';render();toast('Uložené do '+(to==='Prepis'?'Na prepis · Via.Scripta':'priečinka '+to)+': '+it.n)}
+function stopSeg(){if(!rec)return;rec=false;clearInterval(recIv);pos=recT;$('#lv').style.width='0';$('#seek').disabled=false;$('#sMode').textContent='Diktát otvorený: pretáčajte, prehrajte, ● pokračujte alebo Ukončiť diktát';hs('Pripravený',0);renderProps();renderList();updTime()}
+function pauseRec(){if(!sess)return;if(rec)stopSeg();else{stopPlay();beginSeg(false)}}
+function stopBtn(){if(rec)stopSeg();else if(playing)stopPlay()}
+function stopRec(){if(!sess)return;stopSeg();stopPlay();const to=onPrepis()?'Prepis':'Hotové';const it=sess;sess=null;it.f=to;it.s=to==='Prepis'?'Čaká na prepis':'Hotové';it.d=Math.max(1,Math.round(it.d));it.h.push('Diktát ukončený','Uložené do: '+(to==='Prepis'?'Na prepis':'Hotové'));
+ let fx='';if(onFons()){const c={...it,f:'FONS',s:'Čaká na FONS',h:it.h.concat('Kópia pre NIS FONS')};items.unshift(c);it.h.push('Odoslané do NIS FONS');fx=' a kópia do NIS FONS';setTimeout(()=>{const i=items.indexOf(c);if(i>=0){items.splice(i,1);it.h.push('Prevzaté NIS FONS');render();toast('NIS FONS prevzal '+c.n+' (súbor z priečinka zmazal).')}},9000)}
+ sessUi(false);folder=to;flashK=to;sel=it;pos=0;$('#seek').disabled=false;$('#sMode').textContent='Pripravené';render();toast('Uložené do '+(to==='Prepis'?'Na prepis':'Hotové')+fx+': '+it.n)}
 function mark(){if(sess&&rec){sess.m.push(Math.round(recT));toast('Značka na '+fmt(recT));return}
  if(!needSel())return;const k=sel.m.findIndex(m=>Math.abs(m-pos)<2);if(k>=0)sel.m.splice(k,1);else{sel.m.push(Math.round(pos));sel.m.sort((a,b)=>a-b)}drawTicks();renderProps()}
-$('#tNew').onclick=startRec;$('#pRec').onclick=()=>sess?pauseRec():startRec();$('#pStop').onclick=stopRec;$('#tMark').onclick=mark;
-$('#pPlay').addEventListener('click',e=>{if(rec){e.stopImmediatePropagation();pauseRec()}},true);
-document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-5]$/.test(e.key)){e.preventDefault();({F1:()=>sess?(!rec&&pauseRec()):startRec(),F2:()=>rec&&pauseRec(),F3:()=>sess&&stopRec(),F4:mark,F5:()=>send()})[e.key]()}});
+$('#tNew').onclick=startRec;$('#pRec').onclick=()=>{if(sess&&!rec){stopPlay();beginSeg(false)}};$('#pStopB').onclick=stopBtn;$('#pStop').onclick=stopRec;$('#tMark').onclick=mark;
+$('#pPlay').addEventListener('click',e=>{if(rec){e.stopImmediatePropagation();toast('Počas nahrávania najprv ■ Stop.')}},true);
+$('#tFons').onclick=()=>{if(sess){toast('Najprv ukončite diktát.');return}if(!needSel())return;if(sel.f==='FONS'){toast('Už je v NIS FONS.');return}const c={...sel,f:'FONS',s:'Čaká na FONS',h:sel.h.concat('Kópia pre NIS FONS')};items.unshift(c);sel.h.push('Odoslané do NIS FONS');flashK='FONS';render();toast('Kópia poslaná do NIS FONS: '+sel.n)};
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-5]$/.test(e.key)){e.preventDefault();({F1:()=>sess?(!rec&&pauseRec()):startRec(),F2:()=>stopBtn(),F3:()=>sess&&stopRec(),F4:mark,F5:()=>send()})[e.key]()}});
 
 // ---- akcie
 function del(){if(sess||!needSel())return;sel.f='Kôš';sel.h.push('Presunuté do koša');sel=null;render()}
-$('#tDel').onclick=del;$('#tRef').onclick=refresh;
-$('#tFin').onclick=()=>{if(!needSel())return;sel.f='Hotové';sel.s='Spracované';sel.h.push('Dokončené');sel=null;render();toast('Presunuté do Hotových.')};
+$('#tDel').onclick=del;
+$('#tFin').onclick=()=>{if(sess){toast('Najprv ukončite diktát.');return}if(!needSel())return;if(onPrepis())return toPrepis();sel.f='Hotové';sel.s='Hotové';sel.h.push('Hotové');sel=null;folder='Hotové';flashK='Hotové';render();toast('Presunuté do Hotových.')};
 const DEST=[
  {k:'E-mail',t:'mail',on:true,f:[['Server SMTP','smtp.priklad.test'],['Od','autor@priklad.test'],['Komu','pisarka@priklad.test']]},
  {k:'FTP',t:'ftp',on:true,f:[['Adresa FTP','ftp://ftp.priklad.test/diktaty'],['Používateľ','autor']]},
@@ -461,11 +464,11 @@ function renderDest(){const d=$('#dest');d.innerHTML='';DEST.forEach(x=>{const d
 function send(v){if(!needSel())return;const sl=$('#via');sl.innerHTML='';DEST.forEach(x=>{const o=document.createElement('option');o.value=x.k;o.disabled=!x.on;o.textContent=x.k+(x.on?'':' (nenastavené)');sl.appendChild(o)});
  const first=DEST.find(x=>x.on&&(!v||x.k===v));sl.value=first?first.k:'';$('#sendTxt').textContent=sel.n;$('#dSend').showModal()}
 $('#tSend').onclick=()=>send();
-$('#tTo').onclick=()=>{if(sess||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané do prepisu (Via.Scripta)');const n=sel.n;sel=null;folder='Prepis';render();toast('Odovzdané Via.Scripta: '+n)};
+function toPrepis(){if(sess||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku Na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané Na prepis');const n=sel.n;sel=null;folder='Prepis';flashK='Prepis';render();toast('Na prepis: '+n)}
 $('#doSend').onclick=()=>{const v=$('#via').value;if(!v){toast('Nastavte cieľ v Možnosti → Odoslanie a cloud.');return}$('#dSend').close();$('#sSend').textContent='Odosielam: '+v+'…';setTimeout(()=>{$('#sSend').textContent='Ukážka: nič sa neodoslalo ('+v+').';if(sel)sel.h.push('Odoslanie: '+v+' (ukážka)');renderProps()},900)};
 $('#bVs').onclick=()=>toast('Ukážka: cesta načítaná z nastavení Via.Scripta.');
 ['fNew','fAdd','fRem','fRen','fSet'].forEach(id=>$('#'+id).onclick=()=>id==='fSet'?$('#dOpt').showModal():toast('Ukážka: správa priečinkov.'));
-$('#dSet').onclick=()=>{$('#dOpt').showModal();tab('t2')};$('#bOpt').onclick=()=>$('#dOpt').showModal();
+$('#dSet').onclick=()=>{$('#dOpt').showModal();tab('t2')};
 $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 function tab(id){$$('#dOpt .tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===id));$$('#dOpt .tp').forEach(p=>p.classList.toggle('on',p.id===id))}
 $$('#dOpt .tab').forEach(t=>t.onclick=()=>tab(t.dataset.t));
