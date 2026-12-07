@@ -73,7 +73,7 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **ⓘ Autor**: autori (VIAIMAGIA.COM, Claude, Gemini), podpora vývoja (QR, buymeacoffee.com/viaimagia.com), kontakt, pole „Licencia pre:“ (doplní sa neskôr) a použité knižnice s licenciami. Texty licencií sú v priečinku `licenses` pri programe.
 - Panel nahrávania: ⚑ značka a 🗑 zmazať hneď za prehrávačom; 🎙 Diktafón / 🔈 Reproduktory pri Rýchlosti; ⚙ pri mikrofóne otvorí len nastavenia mikrofónu.
 
-- **Verzia**: je v `Directory.Build.props` (jediné miesto). Zobrazuje sa dole vpravo (kliknutím okno Autor), v titulku okna, v okne Autor a vo vlastnostiach `ViaVerba.exe`; dátum zostavenia sa doplní pri builde. Aktuálne 0.6.5.
+- **Verzia**: je v `Directory.Build.props` (jediné miesto). Zobrazuje sa dole vpravo (kliknutím okno Autor), v titulku okna, v okne Autor a vo vlastnostiach `ViaVerba.exe`; dátum zostavenia sa doplní pri builde. 
 
 
 ## 0.6.3: ikona a inštalátor
@@ -82,3 +82,9 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **Distribúcia**: `build-installer.ps1` (Windows, .NET 8 SDK, Inno Setup 7.1) vytvorí v priečinku `publish` obyčajnú verziu `ViaVerba-<verzia>-win-x64.zip` aj inštalátor `ViaVerba-<verzia>-setup.exe`.
 - **Inštalátor** sa opýta: len pre mňa (bez správcu) alebo pre všetkých (Program Files, správca). Hromadne: `/VERYSILENT /ALLUSERS`. Ponuka Štart, voliteľne plocha, odinštalácia; diktáty a nastavenia používateľa sa pri odinštalovaní nemažú.
 - **Úvodný banner** (`SplashWindow`, náhľad `docs/splash-navrh.png`): ikona, Via.Verba, zvuková vlna rozvetvená do NIS FONS / Na prepis / Hotové, priebeh načítania, „Licencované pre: [ORGANIZÁCIA]“ a verzia. Zobrazí sa pri spustení aspoň 1,5 s, potom hlavné okno; hlásenie o neukončených diktátoch sa ukáže až v hlavnom okne.
+
+
+## Verzie
+
+- **0.6.5 = záchranná verzia** (posledná bez AI): vydanie https://github.com/XXELAJKY/verba/releases/tag/v0.6.5, kód vo vetve `zachranna-0.6.5`. Ak by verzia 0.8.x AI nefungovala, vráťte sa k nej.
+- **Od 0.8.0 AI** sa dopĺňa AI. Číslo je v `Directory.Build.props` (`VersionPrefix` 0.8.x, `VersionSuffix` AI); súbory sa volajú napr. `ViaVerba-0.8.0-AI-setup.exe`, v programe sa zobrazuje „v0.8.0 AI“.

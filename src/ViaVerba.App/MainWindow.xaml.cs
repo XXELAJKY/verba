@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         _ready = true;
         TxtAuthor.Text = S.DefaultAuthor;
         TxtVersion.Text = AppVersion.Display;
-        Title = $"Via.Verba {AppVersion.Version}";
+        Title = $"Via.Verba {AppVersion.Pretty}";
         UpdateOutButton();
         BuildTree();
         bool recovered = RecoverUnfinished();

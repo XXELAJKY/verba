@@ -72,7 +72,7 @@ public class SplashWindow : Window
         // pata
         var foot = new Grid { Width = 720 - 50 - 36 };
         foot.Children.Add(new TextBlock { Text = $"© 2026 VIAIMAGIA.COM, Claude & Gemini · Licencované pre: {(string.IsNullOrWhiteSpace(licensedTo) ? "[ORGANIZÁCIA]" : licensedTo)}", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9F, 0xB0, 0xC3)) });
-        foot.Children.Add(new TextBlock { Text = "verzia " + AppVersion.Version, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9F, 0xB0, 0xC3)), HorizontalAlignment = HorizontalAlignment.Right });
+        foot.Children.Add(new TextBlock { Text = "verzia " + AppVersion.Pretty, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9F, 0xB0, 0xC3)), HorizontalAlignment = HorizontalAlignment.Right });
         Canvas.SetLeft(foot, 50); Canvas.SetTop(foot, 368); root.Children.Add(foot);
 
         card.Child = root;

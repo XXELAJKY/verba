@@ -5,6 +5,7 @@
 #define AppExe "ViaVerba.exe"
 #define SrcDir "..\publish\ViaVerba"
 #define AppVersion GetStringFileInfo(SrcDir + "\" + AppExe, "ProductVersion")
+#define AppFileVersion GetStringFileInfo(SrcDir + "\" + AppExe, "FileVersion")
 
 [Setup]
 AppId={{6B1E2C4D-8F3A-4E5B-9C7D-2A1B3C4D5E6F}
@@ -15,7 +16,7 @@ AppPublisher=VIAIMAGIA.COM
 AppPublisherURL=https://viaimagia.com
 AppSupportURL=https://viaimagia.com
 AppCopyright=© 2026 VIAIMAGIA.COM, Claude & Gemini
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppFileVersion}
 SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

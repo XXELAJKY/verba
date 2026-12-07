@@ -50,7 +50,7 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          $v = (Get-Item publish/ViaVerba/ViaVerba.exe).VersionInfo.ProductVersion
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Vydanie (vetva build alebo znacka verzie)

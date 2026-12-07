@@ -1,7 +1,9 @@
 <Project>
-  <!-- Verzia Via.Verba: menit len tu. Zobrazuje sa dole vpravo v okne, v okne Autor a vo vlastnostiach ViaVerba.exe. -->
+  <!-- Verzia Via.Verba: menit len tu (VersionPrefix). Zobrazuje sa dole vpravo, v banneri, v okne Autor a vo vlastnostiach ViaVerba.exe.
+       0.6.5 = zachranna verzia bez AI (vetva zachranna-0.6.5). Od 0.8.x rad AI. -->
   <PropertyGroup>
-    <Version>0.6.5</Version>
+    <VersionPrefix>0.8.0</VersionPrefix>
+    <VersionSuffix>AI</VersionSuffix>
     <Product>Via.Verba</Product>
     <Company>VIAIMAGIA.COM</Company>
     <Copyright>© 2026 VIAIMAGIA.COM, Claude &amp; Gemini</Copyright>

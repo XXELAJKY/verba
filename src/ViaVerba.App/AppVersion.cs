@@ -9,5 +9,7 @@ public static class AppVersion
     private static readonly Assembly Asm = typeof(AppVersion).Assembly;
     public static string Version => (Asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
     public static string BuildDate => Asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "BuildDate")?.Value ?? "";
-    public static string Display => $"Via.Verba v{Version}" + (BuildDate.Length > 0 ? $" · zostavené {BuildDate}" : "");
+    /// <summary>Verzia na zobrazenie: "0.8.0-AI" ako "0.8.0 AI".</summary>
+    public static string Pretty => Version.Replace("-", " ");
+    public static string Display => $"Via.Verba v{Pretty}" + (BuildDate.Length > 0 ? $" · zostavené {BuildDate}" : "");
 }
