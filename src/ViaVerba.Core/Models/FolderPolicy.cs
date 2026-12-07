@@ -5,9 +5,9 @@ namespace ViaVerba.Models;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DeleteMode { ToTrash, Permanent }
 
-/// <summary>Kam presunie diktat tlacidlo Hotove.</summary>
+/// <summary>Kam ide ukonceny / hotovy diktat. Plati vzdy len jeden ciel.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum FinishTarget { Finished, Prepis }
+public enum FinishTarget { Finished, Prepis, Fons }
 
 /// <summary>Nastavenia jedneho priecinka (ako v ODMS): archivacia, mazanie, kos.</summary>
 public class FolderPolicy

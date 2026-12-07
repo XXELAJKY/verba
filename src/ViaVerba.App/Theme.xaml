@@ -38,6 +38,26 @@
             </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
 
+    <Style x:Key="PillBtn" TargetType="Button">
+        <Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="14,3"/><Setter Property="MinHeight" Value="38"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="19" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.88"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Segment prepinaca: Tag "on" = zvoleny -->
+    <Style x:Key="SegBtn" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Mut}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="12,5"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style x:Key="PrimaryBtn" TargetType="Button" BasedOn="{StaticResource ToolBtn}">
         <Setter Property="Background" Value="{StaticResource Brand}"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="14,7"/>
     </Style>

@@ -151,6 +151,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .tg2.fons[aria-pressed=true]{background:#2f5d8a;border-color:#2f5d8a}
 .tg2 .st{font-weight:400;font-size:11px;margin-left:4px;opacity:.85}
 .r1 .seek{min-width:180px;flex:1}
+.fin.blk{background:#1f2328}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:18px;padding:2px;background:var(--panel)}
+.sg{border:0;background:none;border-radius:15px;padding:6px 12px;font-weight:600;color:var(--mut);cursor:pointer}
+.sg[aria-checked=true]{background:var(--brand);color:var(--brand-ink)}.sg.fons[aria-checked=true]{background:#2f5d8a}
+.sg,.tr>span{white-space:nowrap}.r1{flex-wrap:wrap;row-gap:8px}.r1 .seek{min-width:320px}
 </style>
 </head>
 <body>
@@ -175,13 +180,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   <div class="tool" role="toolbar" aria-label="Štandardný panel">
     <button class="tb" id="tSend">⇪ Odoslať…</button>
-    <button class="tb" id="tFons">→ NIS FONS</button>
     <span class="sep"></span>
     <button class="tb" id="tMark">⚑ Značka</button>
     <button class="tb" id="tDel">Zmazať</button>
     <span class="sep"></span>
     <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor"><option>Autor Test</option><option>Autor Dva</option></select></label>
-    <div class="bigs"><button class="big" id="tFin"><span>→</span>Na prepis</button></div>
   </div>
 
   <div class="play">
@@ -197,10 +200,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="pb" id="pEnd" title="Na koniec">⏭</button>
         <button class="pb rec" id="pRec" title="Nahrávať od pozície" disabled>●</button>
         <button class="pb" id="pStopB" title="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený" disabled>■</button>
-        <button class="fin" id="pStop" title="Finish dictation (Ctrl+Alt+F3)" disabled>Ukončiť diktát<small>Finish dictation</small></button>
+        <button class="fin blk" id="pStop" title="Finish dictation: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)" disabled>Ukončiť diktát<small class="to">→ Na prepis</small></button>
+        <button class="fin" id="tFin" title="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">Hotové<small class="to">→ Na prepis</small></button>
         <span class="gap"></span>
-        <button class="tg2 fons" id="tgFons" aria-pressed="true" title="Po ukončení poslať kópiu do NIS STAPRO FONS Enterprise">NIS FONS<span class="st">zap.</span></button>
-        <button class="tg2" id="tgPrepis" aria-pressed="true" title="Zapnuté: diktát ide Na prepis. Vypnuté: do Hotových.">Na prepis<span class="st">zap.</span></button>
+        <span style="color:var(--mut);font-size:12px">Uložiť do</span>
+        <span class="seg" role="radiogroup" aria-label="Uložiť do">
+          <button class="sg fons" data-t="FONS" role="radio" title="Nahrávka ide do NIS FONS, záloha s históriou do Archívu">NIS FONS</button>
+          <button class="sg" data-t="Prepis" role="radio" aria-checked="true">Na prepis</button>
+          <button class="sg" data-t="Hotové" role="radio">Hotové</button>
+        </span>
       </div>
       <div class="seek"><div class="ticks" id="ticks"></div><input type="range" id="seek" min="0" max="100" value="0" aria-label="Poloha"></div>
       <div class="time" id="time">00:00:00 / 00:00:00</div>
@@ -418,11 +426,13 @@ $('#seek').oninput=e=>{if(!rec)seekTo(+e.target.value)};
 
 // ---- nahrávanie: Nový diktát → nahrávanie, ■ Stop (diktát zostáva otvorený), ● pokračovať, Ukončiť diktát
 let rec=false,sess=null,recT=0,recIv=null,recStart=0,dBase=0,recEl=0;
-const onPrepis=()=>$('#tgPrepis').getAttribute('aria-pressed')==='true', onFons=()=>$('#tgFons').getAttribute('aria-pressed')==='true';
-function tgl(id,lbl){const b=$('#'+id);const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.querySelector('.st').textContent=on?'zap.':'vyp.';updFin();toast(lbl(on))}
-function updFin(){const p=onPrepis();$('#tFin').innerHTML=p?'<span>→</span>Na prepis':'<span>✓</span>Hotové';$('#tgPrepis').title=p?'Zapnuté: po ukončení ide diktát Na prepis':'Vypnuté: po ukončení ide diktát do Hotových'}
-$('#tgPrepis').onclick=()=>tgl('tgPrepis',on=>on?'Ukončený diktát pôjde Na prepis.':'Ukončený diktát pôjde do Hotových.');
-$('#tgFons').onclick=()=>tgl('tgFons',on=>on?'Ukončený diktát sa pošle aj do NIS FONS.':'Do NIS FONS sa tento diktát nepošle.');
+let target='Prepis';
+const TL={FONS:'→ NIS FONS',Prepis:'→ Na prepis','Hotové':'→ Hotové'};
+function updFin(){$$('.sg').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===target));$$('.fin .to').forEach(x=>x.textContent=TL[target])}
+$$('.sg').forEach(b=>b.onclick=()=>{target=b.dataset.t;updFin();toast({FONS:'Ukončený diktát pôjde do NIS FONS, záloha do Archívu.',Prepis:'Ukončený diktát pôjde Na prepis.','Hotové':'Ukončený diktát pôjde do Hotových.'}[target])});
+function deliver(it){const h=it.h;if(target==='FONS'){const c={...it,f:'FONS',s:'Čaká na FONS',h:h.concat('Odoslané do NIS FONS')};items.unshift(c);it.f='Archív';it.s='Odoslané do FONS';h.push('Odoslané do NIS FONS','Záloha v Archíve');
+  setTimeout(()=>{const i=items.indexOf(c);if(i>=0){items.splice(i,1);h.push('Prevzaté NIS FONS');render();toast('NIS FONS prevzal '+c.n+' (súbor z priečinka zmazal).')}},9000);return'FONS'}
+ it.f=target;it.s=target==='Prepis'?'Čaká na prepis':'Hotové';h.push(target==='Prepis'?'Odovzdané Na prepis':'Hotové');return target}
 function sessUi(on){$('#pRec').disabled=!on;$('#pStopB').disabled=!on;$('#pStop').disabled=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tFin').disabled=on}
 function startRec(){if(sess)return;stopPlay();const now=new Date();
  sess={n:'Dict_2026-12-07_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.wav',a:$('#author').value,w:'Diktát',p:$('#prio').value,s:'Rozpracované',d:0,f:'Work',c:'07.12.2026 '+pad(now.getHours())+':'+pad(now.getMinutes()),m:[],cm:$('#cmt').value,h:['Nahrávanie spustené · mikrofón']};
@@ -433,20 +443,19 @@ function beginSeg(first){const mode=$('#recMode').selectedIndex;dBase=sess.d;rec
 function stopSeg(){if(!rec)return;rec=false;clearInterval(recIv);pos=recT;$('#lv').style.width='0';$('#seek').disabled=false;$('#sMode').textContent='Diktát otvorený: pretáčajte, prehrajte, ● pokračujte alebo Ukončiť diktát';hs('Pripravený',0);renderProps();renderList();updTime()}
 function pauseRec(){if(!sess)return;if(rec)stopSeg();else{stopPlay();beginSeg(false)}}
 function stopBtn(){if(rec)stopSeg();else if(playing)stopPlay()}
-function stopRec(){if(!sess)return;stopSeg();stopPlay();const to=onPrepis()?'Prepis':'Hotové';const it=sess;sess=null;it.f=to;it.s=to==='Prepis'?'Čaká na prepis':'Hotové';it.d=Math.max(1,Math.round(it.d));it.h.push('Diktát ukončený','Uložené do: '+(to==='Prepis'?'Na prepis':'Hotové'));
- let fx='';if(onFons()){const c={...it,f:'FONS',s:'Čaká na FONS',h:it.h.concat('Kópia pre NIS FONS')};items.unshift(c);it.h.push('Odoslané do NIS FONS');fx=' a kópia do NIS FONS';setTimeout(()=>{const i=items.indexOf(c);if(i>=0){items.splice(i,1);it.h.push('Prevzaté NIS FONS');render();toast('NIS FONS prevzal '+c.n+' (súbor z priečinka zmazal).')}},9000)}
- sessUi(false);folder=to;flashK=to;sel=it;pos=0;$('#seek').disabled=false;$('#sMode').textContent='Pripravené';render();toast('Uložené do '+(to==='Prepis'?'Na prepis':'Hotové')+fx+': '+it.n)}
+function stopRec(){if(!sess)return;stopSeg();stopPlay();const it=sess;sess=null;it.d=Math.max(1,Math.round(it.d));it.h.push('Diktát ukončený');const to=deliver(it);
+ sessUi(false);folder=to;flashK=to;sel=to==='FONS'?null:it;pos=0;$('#seek').disabled=false;$('#sMode').textContent='Pripravené';render();toast(to==='FONS'?'Odoslané do NIS FONS (záloha v Archíve): '+it.n:'Uložené do '+(to==='Prepis'?'Na prepis':'Hotové')+': '+it.n)}
 function mark(){if(sess&&rec){sess.m.push(Math.round(recT));toast('Značka na '+fmt(recT));return}
  if(!needSel())return;const k=sel.m.findIndex(m=>Math.abs(m-pos)<2);if(k>=0)sel.m.splice(k,1);else{sel.m.push(Math.round(pos));sel.m.sort((a,b)=>a-b)}drawTicks();renderProps()}
 $('#tNew').onclick=startRec;$('#pRec').onclick=()=>{if(sess&&!rec){stopPlay();beginSeg(false)}};$('#pStopB').onclick=stopBtn;$('#pStop').onclick=stopRec;$('#tMark').onclick=mark;
 $('#pPlay').addEventListener('click',e=>{if(rec){e.stopImmediatePropagation();toast('Počas nahrávania najprv ■ Stop.')}},true);
-$('#tFons').onclick=()=>{if(sess){toast('Najprv ukončite diktát.');return}if(!needSel())return;if(sel.f==='FONS'){toast('Už je v NIS FONS.');return}const c={...sel,f:'FONS',s:'Čaká na FONS',h:sel.h.concat('Kópia pre NIS FONS')};items.unshift(c);sel.h.push('Odoslané do NIS FONS');flashK='FONS';render();toast('Kópia poslaná do NIS FONS: '+sel.n)};
+
 document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-5]$/.test(e.key)){e.preventDefault();({F1:()=>sess?(!rec&&pauseRec()):startRec(),F2:()=>stopBtn(),F3:()=>sess&&stopRec(),F4:mark,F5:()=>send()})[e.key]()}});
 
 // ---- akcie
 function del(){if(sess||!needSel())return;sel.f='Kôš';sel.h.push('Presunuté do koša');sel=null;render()}
 $('#tDel').onclick=del;
-$('#tFin').onclick=()=>{if(sess){toast('Najprv ukončite diktát.');return}if(!needSel())return;if(onPrepis())return toPrepis();sel.f='Hotové';sel.s='Hotové';sel.h.push('Hotové');sel=null;folder='Hotové';flashK='Hotové';render();toast('Presunuté do Hotových.')};
+$('#tFin').onclick=()=>{if(sess){toast('Najprv ukončite diktát.');return}if(!needSel())return;if(['Archív','Kôš','FONS','Work'].includes(sel.f)){toast('Hotové sa používa v A, B, Na prepis a Hotové.');return}if(sel.f===target){toast('Diktát už je v cieli.');return}const it=sel;const to=deliver(it);sel=null;folder=to;flashK=to;render();toast(to==='FONS'?'Odoslané do NIS FONS (záloha v Archíve): '+it.n:'Presunuté do '+(to==='Prepis'?'Na prepis':'Hotové')+': '+it.n)};
 const DEST=[
  {k:'E-mail',t:'mail',on:true,f:[['Server SMTP','smtp.priklad.test'],['Od','autor@priklad.test'],['Komu','pisarka@priklad.test']]},
  {k:'FTP',t:'ftp',on:true,f:[['Adresa FTP','ftp://ftp.priklad.test/diktaty'],['Používateľ','autor']]},
@@ -495,7 +504,7 @@ $('#model').onchange=e=>{const none=e.target.selectedIndex===4,n=e.target.value.
 $('#bTest').onclick=()=>{let n=0;const t=setInterval(()=>{$('#lv').style.width=(15+Math.random()*70)+'%';if(++n>25){clearInterval(t);$('#lv').style.width='0';$('#testRes').textContent='Funguje';}},90)};
 function hs(t,r){$('#hSt').textContent=t;$('#hSt').style.color=r?'#ff9b94':'#8fd3b0';$('#hDot').className='dot'+(r?' recd':'')}
 $$('.at[data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;if(x==='mik'){$('#dOpt').showModal();tab('t2')}else if(x==='odo'){$('#dOpt').showModal();tab('t4')}else if(x==='nas'){$('#dOpt').showModal();tab('t1')}else toast('Via.Verba · prototyp')});
-renderKeys();renderDest();render();
+renderKeys();renderDest();updFin();render();
 </script>
 </body>
 </html>

@@ -41,22 +41,8 @@
         <!-- Nastrojovy panel -->
         <Border Grid.Row="2" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1" Padding="8,4">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="BtnNewBig" Style="{StaticResource BigBtn}" Click="BtnNew_Click" Content="● Nový diktát"/>
-                    <Button x:Name="BtnFinishedBig" Style="{StaticResource BigBtn}" Background="{StaticResource Ok}" Click="BtnFinished_Click" Content="✓ Hotové" Margin="4,0,0,0"/>
-                    <Button x:Name="BtnFinishedMode" Style="{StaticResource BigBtn}" Background="{StaticResource Ok}" Content="▾" Padding="6,0" Margin="1,0,0,0" MinWidth="0"
-                            ToolTip="Kam presúva tlačidlo: Hotové alebo K prepisu" Click="BtnFinishedMode_Click">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem x:Name="MiFinishDone" Header="✓ Hotové: do priečinka Hotové" IsCheckable="True" Click="MiFinishDone_Click"/>
-                                <MenuItem x:Name="MiFinishPrepis" Header="→ K prepisu: do priečinka Na prepis (Via.Scripta)" IsCheckable="True" Click="MiFinishPrepis_Click"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-                </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ToolBtn}" Content="⇪ Odoslať…" Click="BtnSend_Click"/>
-                    <Button x:Name="BtnFons" Style="{StaticResource ToolBtn}" Content="→ NIS FONS" Click="BtnFons_Click" ToolTip="Poslať vybrané diktáty do NIS STAPRO FONS Enterprise" Visibility="Collapsed"/>
                     <Border Width="1" Background="{StaticResource Line}" Margin="6,4"/>
                     <Button Style="{StaticResource ToolBtn}" Content="⚑ Značka" Click="BtnMarker_Click"/>
                     <Button Style="{StaticResource ToolBtn}" Content="Zmazať" Click="BtnDelete_Click" ToolTip="Del"/>
@@ -71,8 +57,8 @@
         <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,8">
             <StackPanel>
                 <DockPanel>
-                    <TextBlock x:Name="TxtTime" DockPanel.Dock="Right" Width="170" TextAlignment="Right" FontFamily="Consolas" FontWeight="SemiBold" FontSize="16" Text="00:00:00 / 00:00:00"/>
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,12,0">
+                        <Button x:Name="BtnNewBig" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" Margin="0,0,10,0" Click="BtnNew_Click" Content="● Nový diktát" ToolTip="Nový diktát (Ctrl+Alt+F1)"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏮" ToolTip="Na začiatok" Click="BtnStart_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏪" ToolTip="Predošlá značka" Click="BtnPrevMark_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="◀◀" ToolTip="Pretočiť späť" Click="BtnRew_Click"/>
@@ -80,12 +66,26 @@
                         <Button Style="{StaticResource RoundBtn}" Content="▶▶" ToolTip="Pretočiť vpred" Click="BtnFw_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏩" ToolTip="Ďalšia značka" Click="BtnNextMark_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏭" ToolTip="Na koniec" Click="BtnEnd_Click"/>
-                        <Button x:Name="BtnRecBtn" Style="{StaticResource RoundBtn}" Width="40" Height="40" Background="{StaticResource Rec}" Foreground="White" Content="●" Click="BtnRec_Click" Visibility="Collapsed"/>
-                        <ComboBox x:Name="CmbRecMode" Width="150" Margin="6,0,0,0" VerticalAlignment="Center" SelectedIndex="0" Visibility="Collapsed" ToolTip="Ako sa nahráva po návrate v zázname" SelectionChanged="CmbRecMode_SelectionChanged">
-                            <ComboBoxItem Content="Prepísať od pozície"/><ComboBoxItem Content="Vložiť na pozíciu"/><ComboBoxItem Content="Pripojiť na koniec"/>
-                        </ComboBox>
-                        <Button x:Name="BtnStopRec" Style="{StaticResource ToolBtn}" Margin="8,0,0,0" Background="{StaticResource Ok}" Foreground="White" Content="■ Ukončiť diktát" ToolTip="Finish dictation: uloží diktát" Click="BtnStop_Click" Visibility="Collapsed"/>
+                        <Button x:Name="BtnRecBtn" Style="{StaticResource RoundBtn}" Margin="8,0,0,0" Background="{StaticResource Rec}" Foreground="White" Content="●" ToolTip="Nahrávať od tejto pozície" Click="BtnRec_Click" IsEnabled="False"/>
+                        <Button x:Name="BtnStopB" Style="{StaticResource RoundBtn}" Content="■" ToolTip="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený (STOP na mikrofóne, Ctrl+Alt+F2)" Click="BtnStopB_Click"/>
+                        <Button x:Name="BtnStopRec" Style="{StaticResource PillBtn}" Background="#1F2328" Margin="8,0,0,0" Click="BtnStop_Click" IsEnabled="False" ToolTip="Finish dictation: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)">
+                            <StackPanel><TextBlock Text="Ukončiť diktát" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtFinishTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button x:Name="BtnFinishedBig" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" Margin="6,0,0,0" Click="BtnFinished_Click" ToolTip="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">
+                            <StackPanel><TextBlock Text="Hotové" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtDoneTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <TextBlock Text="Uložiť do" Foreground="{StaticResource Mut}" VerticalAlignment="Center" Margin="18,0,6,0"/>
+                        <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="16" Background="White" VerticalAlignment="Center" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="SegFons" Style="{StaticResource SegBtn}" Content="NIS FONS" Tag="Fons" Click="Seg_Click" ToolTip="Nahrávka ide do NIS FONS, záloha do Archívu"/>
+                                <Button x:Name="SegPrepis" Style="{StaticResource SegBtn}" Content="Na prepis" Tag="Prepis" Click="Seg_Click"/>
+                                <Button x:Name="SegDone" Style="{StaticResource SegBtn}" Content="Hotové" Tag="Finished" Click="Seg_Click"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock x:Name="TxtTime" DockPanel.Dock="Right" Width="170" TextAlignment="Right" FontFamily="Consolas" FontWeight="SemiBold" FontSize="16" Text="00:00:00 / 00:00:00"/>
                     <Grid VerticalAlignment="Center" Margin="0,0,12,0">
                         <Canvas x:Name="MarkCanvas" Height="8" VerticalAlignment="Top" IsHitTestVisible="False"/>
                         <Slider x:Name="SldTimeline" Minimum="0" Maximum="100" PreviewMouseDown="Sld_PreviewMouseDown" PreviewMouseUp="Sld_PreviewMouseUp" SizeChanged="Sld_SizeChanged"/>
@@ -96,12 +96,10 @@
                     <ComboBox x:Name="CmbPriority" Width="110" SelectionChanged="CmbPriority_SelectionChanged">
                         <ComboBoxItem Content="Normálna"/><ComboBoxItem Content="Statim (!)"/>
                     </ComboBox>
-                    <TextBlock Text="Po ukončení uložiť do" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
-                    <ComboBox x:Name="CmbSaveTo" Width="170" SelectionChanged="CmbSaveTo_SelectionChanged">
-                        <ComboBoxItem Content="Priečinok A" Tag="folderA"/><ComboBoxItem Content="Priečinok B" Tag="folderB"/><ComboBoxItem Content="Na prepis · Via.Scripta" Tag="prepis"/>
+                    <TextBlock Text="Nahrávanie" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
+                    <ComboBox x:Name="CmbRecMode" Width="150" SelectedIndex="0" ToolTip="Ako sa nahráva po návrate v zázname" SelectionChanged="CmbRecMode_SelectionChanged">
+                        <ComboBoxItem Content="Prepísať od pozície"/><ComboBoxItem Content="Vložiť na pozíciu"/><ComboBoxItem Content="Pripojiť na koniec"/>
                     </ComboBox>
-                    <CheckBox x:Name="ChkFons" Content="a do NIS FONS" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
-                              ToolTip="Po ukončení diktátu poslať kópiu do NIS STAPRO FONS Enterprise"/>
                     <TextBlock Text="Komentár" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
                     <TextBox x:Name="TxtComment" Width="180" Padding="4,3" LostFocus="TxtComment_LostFocus"/>
                     <TextBlock Text="Rýchlosť" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
@@ -182,9 +180,9 @@
                     <DataGrid.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Prehrať" Click="BtnPlay_Click"/>
-                            <MenuItem Header="✓ Hotové" Click="BtnFinished_Click"/>
+                            <MenuItem Header="Hotové (do zvoleného cieľa)" Click="BtnFinished_Click"/>
                             <MenuItem Header="→ Do prepisu" Click="BtnToPrepis_Click"/>
-                            <MenuItem x:Name="MiFons" Header="→ Do NIS FONS" Click="BtnFons_Click"/>
+                            <MenuItem x:Name="MiFons" Header="→ Do NIS FONS (záloha do Archívu)" Click="BtnFons_Click"/>
                             <MenuItem Header="⇪ Odoslať…" Click="BtnSend_Click"/>
                             <MenuItem Header="↶ Obnoviť z koša" Click="BtnRestore_Click"/>
                             <Separator/>

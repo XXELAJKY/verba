@@ -47,8 +47,10 @@ public class AppSettings
     public bool SaveNewToPrepisInput { get; set; }
     /// <summary>Kam sa ulozi diktat po Ukoncit diktat: folderA, folderB alebo prepis.</summary>
     public string SaveNewTo { get; set; } = "folderA";
-    /// <summary>Kam presunie diktat tlacidlo Hotove: Hotove, alebo rovno Na prepis (Via.Scripta).</summary>
+    /// <summary>Ciel pre Ukoncit diktat aj tlacidlo Hotove: NIS FONS, Na prepis alebo Hotove (posledna volba sa pamata).</summary>
     public FinishTarget FinishTarget { get; set; } = FinishTarget.Finished;
+    /// <summary>Platny ciel: NIS FONS len ked je integracia zapnuta.</summary>
+    public FinishTarget EffectiveFinishTarget => FinishTarget == FinishTarget.Fons && !FonsEnabled ? FinishTarget.Finished : FinishTarget;
     public List<FolderPolicy> FolderPolicies { get; set; } = FolderPolicy.Defaults();
 
     /// <summary>Integracia s NIS STAPRO FONS Enterprise (vystup do pevneho priecinka DSS Playera).</summary>
@@ -57,6 +59,8 @@ public class AppSettings
     public bool FonsSendByDefault { get; set; } = true;
     /// <summary>Kopirovat do FONS aj subor vlastnosti (.json). Predvolene nie: FONS ho nepotrebuje.</summary>
     public bool FonsIncludeJson { get; set; }
+    /// <summary>Len pre testy: cesta FONS je inak pevna.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string? FonsPathOverride { get; set; }
 
     /// <summary>Nastavenia priecinka; chybajuce doplni z predvolenych.</summary>
     public FolderPolicy Policy(string key)
@@ -73,7 +77,7 @@ public class AppSettings
         "folderA" => FolderAPath, "folderB" => FolderBPath, "finished" => FinishedPath,
         "archive" => ArchivePath, "trash" => TrashPath, "prepis" => PrepisInputPath,
         "work" => Path.Combine(MainDictationPath, "Rozpracovane"),
-        "fons" => ViaVerba.Integration.FonsExport.FixedPath, _ => FolderAPath
+        "fons" => FonsPathOverride ?? ViaVerba.Integration.FonsExport.FixedPath, _ => FolderAPath
     };
 
     public static readonly string[] FolderKeys = { "folderA", "folderB", "prepis", "finished", "archive", "trash" };

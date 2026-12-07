@@ -81,7 +81,6 @@ public partial class MainWindow : Window
 
         _ready = true;
         TxtAuthor.Text = S.DefaultAuthor;
-        CmbSaveTo.SelectedIndex = S.SaveNewTo switch { "folderB" => 1, "prepis" => 2, _ => 0 };
         BuildTree();
         bool recovered = RecoverUnfinished();
         SelectNode(recovered ? "work" : "folderA");
@@ -101,7 +100,7 @@ public partial class MainWindow : Window
     private static readonly (string Key, string Title, string Icon)[] Roots =
     {
         ("work", "Rozpracované", "●"), ("folderA", "Priečinok A", "📁"), ("folderB", "Priečinok B", "📁"),
-        ("prepis", "Na prepis · Via.Scripta ↗", "📁"), ("finished", "Hotové", "✓"), ("archive", "Archív", "🗄"), ("trash", "Kôš", "🗑"), ("fons", "NIS FONS Enterprise", "🏥")
+        ("prepis", "Na prepis", "📁"), ("finished", "Hotové", "✓"), ("archive", "Archív", "🗄"), ("trash", "Kôš", "🗑"), ("fons", "NIS FONS Enterprise", "🏥")
     };
 
     private void BuildTree()
@@ -144,28 +143,34 @@ public partial class MainWindow : Window
             if (r.Key == "fons") r.Visible = S.FonsEnabled;
         }
         var fv = S.FonsEnabled ? Visibility.Visible : Visibility.Collapsed;
-        BtnFons.Visibility = fv; ChkFons.Visibility = fv; MiFons.Visibility = fv;
+        SegFons.Visibility = fv; MiFons.Visibility = fv;
         UpdateFinishButton();
         TxtStAuthor.Text = "Autor: " + S.DefaultAuthor;
 
     }
 
+    private string FinishKey => S.EffectiveFinishTarget switch { FinishTarget.Fons => "fons", FinishTarget.Prepis => "prepis", _ => "finished" };
+
     private void UpdateFinishButton()
     {
-        bool prepis = S.FinishTarget == FinishTarget.Prepis;
-        BtnFinishedBig.Content = prepis ? "→ K prepisu" : "✓ Hotové";
-        BtnFinishedBig.ToolTip = prepis ? "Presunie vybrané diktáty Na prepis (Via.Scripta)" : "Presunie vybrané diktáty do priečinka Hotové";
-        MiFinishDone.IsChecked = !prepis; MiFinishPrepis.IsChecked = prepis;
+        var t = S.EffectiveFinishTarget;
+        var label = t switch { FinishTarget.Fons => "→ NIS FONS", FinishTarget.Prepis => "→ Na prepis", _ => "→ Hotové" };
+        TxtFinishTo.Text = label; TxtDoneTo.Text = label;
+        var on = (Brush)FindResource("Brand");
+        foreach (var b in new[] { SegFons, SegPrepis, SegDone })
+        {
+            bool sel = (string)b.Tag == t.ToString();
+            b.Background = sel ? (b == SegFons ? new SolidColorBrush(Color.FromRgb(0x2F, 0x5D, 0x8A)) : on) : Brushes.Transparent;
+            b.Foreground = sel ? Brushes.White : (Brush)FindResource("Mut");
+        }
     }
 
-    private void BtnFinishedMode_Click(object s, RoutedEventArgs e)
+    private void Seg_Click(object s, RoutedEventArgs e)
     {
-        if (BtnFinishedMode.ContextMenu is { } m) { m.PlacementTarget = BtnFinishedMode; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true; }
+        if (s is not Button b || !Enum.TryParse<FinishTarget>((string)b.Tag, out var t)) return;
+        S.FinishTarget = t; _settingsService.Save(S); UpdateFinishButton();
+        Msg(t switch { FinishTarget.Fons => "Ukončený diktát pôjde do NIS FONS (záloha do Archívu).", FinishTarget.Prepis => "Ukončený diktát pôjde Na prepis.", _ => "Ukončený diktát pôjde do Hotových." });
     }
-
-    private void SetFinishTarget(FinishTarget t) { S.FinishTarget = t; _settingsService.Save(S); UpdateFinishButton(); Msg(t == FinishTarget.Prepis ? "Tlačidlo teraz presúva K prepisu (Via.Scripta)." : "Tlačidlo teraz presúva do Hotových."); }
-    private void MiFinishDone_Click(object s, RoutedEventArgs e) => SetFinishTarget(FinishTarget.Finished);
-    private void MiFinishPrepis_Click(object s, RoutedEventArgs e) => SetFinishTarget(FinishTarget.Prepis);
 
     private void TreeMore_Click(object s, RoutedEventArgs e)
     {
@@ -187,21 +192,21 @@ public partial class MainWindow : Window
     {
         if (!S.FonsEnabled) { Msg("Integrácia s NIS FONS je vypnutá: Nastavenia → Integrácie."); return; }
         var list = SelectedMany(); if (list.Count == 0) { Msg("Najprv vyberte diktát."); return; }
-        if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
-        if (_folderKey == "fons") { Msg("Diktát už je v NIS FONS."); return; }
-        ExportToFons(list);
+        if (IsRecording || _folderKey is "work" or "fons") { Msg(_folderKey == "fons" ? "Diktát už je v NIS FONS." : "Najprv ukončite diktát."); return; }
+        SendToFons(list);
     }
 
-    private void ExportToFons(List<DictationItem> list)
+    private void SendToFons(List<DictationItem> list)
     {
+        _audio.StopAll();
         int ok = 0; var errs = new List<string>();
         foreach (var it in list)
         {
-            try { _storage.ExportToFons(it); ok++; }
+            try { _storage.SendToFons(it); ok++; }
             catch (Exception ex) { errs.Add($"{it.FileName}: {ex.Message}"); }
         }
-        LoadFolder(Selected?.FullWavPath); Flash("fons");
-        Msg($"Odoslané do NIS FONS: {ok}");
+        LoadFolder(); Flash("fons");
+        Msg($"Odoslané do NIS FONS: {ok} (záloha v Archíve)");
         if (errs.Count > 0) MessageBox.Show(this, "Do NIS FONS sa nepodarilo poslať:\n" + string.Join("\n", errs), "NIS FONS", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
@@ -347,7 +352,7 @@ public partial class MainWindow : Window
     {
         if (NodeFrom(e.OriginalSource) is not { } n || n.Key == "work" || e.Data.GetData("ViaVerbaItems") is not List<DictationItem> list) return;
         _audio.StopAll();
-        if (n.Key == "fons") { ExportToFons(list); return; }
+        if (n.Key == "fons") { if (S.FonsEnabled) SendToFons(list); return; }
         int ok = 0;
         foreach (var it in list)
         {
@@ -487,12 +492,9 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         bool rec = IsRecording;
-        BtnStopRec.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
+        BtnStopRec.IsEnabled = rec;
         BtnPlayBtn.Content = _audio.Mode is EngineMode.Playing ? "❚❚" : "▶";
-        BtnRecBtn.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
-        BtnRecBtn.Content = _audio.Mode == EngineMode.Recording ? "❚❚" : "●";
-        BtnRecBtn.ToolTip = _audio.Mode == EngineMode.Recording ? "Pozastaviť nahrávanie" : "Nahrávať od tejto pozície";
-        CmbRecMode.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
+        BtnRecBtn.IsEnabled = rec && _audio.Mode != EngineMode.Recording;
         BtnNewBig.IsEnabled = !rec;
         BtnFinishedBig.IsEnabled = !rec;
         TxtStMode.Text = _audio.Mode switch
@@ -503,12 +505,9 @@ public partial class MainWindow : Window
     }
 
     // ---------- nahravanie a prehravanie ----------
-    private string SaveToKey => (CmbSaveTo.SelectedItem as ComboBoxItem)?.Tag as string ?? "folderA";
-
-    private void CmbSaveTo_SelectionChanged(object s, SelectionChangedEventArgs e)
+    private void BtnStopB_Click(object s, RoutedEventArgs e)
     {
-        if (!_ready || _binding) return;
-        S.SaveNewTo = SaveToKey; _settingsService.Save(S);
+        if (_audio.Mode is EngineMode.Recording or EngineMode.Playing) _audio.Pause();
     }
 
     private void BtnNew_Click(object sender, RoutedEventArgs e)
@@ -527,7 +526,6 @@ public partial class MainWindow : Window
         _recording.AddHistory("Nahrávanie spustené", S.SelectedMicModel);
         try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); _storage.SaveMetadata(_recording); }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        ChkFons.IsChecked = S.FonsEnabled && S.FonsSendByDefault;
         SelectNode("work");
         LoadFolder(path);
         Msg("Nahrávam: " + name + "  ·  pauza ❚❚, návrat a prehranie, pokračovanie ●, na konci ■ Ukončiť diktát");
@@ -542,30 +540,24 @@ public partial class MainWindow : Window
         _audio.StopAll();
         _recording = null;
         if (it == null) { LoadFolder(); return; }
-        var target = SaveToKey;
+        string target;
         try
         {
             it.DurationSeconds = dur.TotalSeconds;
             it.Status = "Nové";
             it.AddHistory("Diktát ukončený", Fmt(dur));
             _storage.StampIntegrity(it);
-            _storage.MoveItemToFolder(it, target);
+            target = _storage.Finish(it);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Diktát sa nepodarilo presunúť, zostáva v Rozpracovaných: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "Diktát sa nepodarilo uložiť do cieľa, zostáva v Rozpracovaných: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning);
             SelectNode("work"); return;
         }
-        string fons = "";
-        if (S.FonsEnabled && ChkFons.IsChecked == true)
-        {
-            try { _storage.ExportToFons(it); fons = " a odoslané do NIS FONS"; }
-            catch (Exception ex) { MessageBox.Show(this, "Diktát je uložený, ale do NIS FONS sa nepodarilo poslať: " + ex.Message + "\nPošlite ho neskôr tlačidlom → NIS FONS.", "NIS FONS", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        }
         SelectNode(target);
-        LoadFolder(it.FullWavPath);
-        Flash(target); if (fons.Length > 0) Flash("fons");
-        Msg($"Uložené do {TitleOf(target)}{fons}: {it.FileName}");
+        LoadFolder(target == "fons" ? null : it.FullWavPath);
+        Flash(target);
+        Msg(target == "fons" ? $"Odoslané do NIS FONS: {it.FileName} (záloha v Archíve)" : $"Uložené do {TitleOf(target)}: {it.FileName}");
     }
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
@@ -666,19 +658,20 @@ public partial class MainWindow : Window
         _audio.StopAll();
         if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
         foreach (var it in list) { it.AddHistory("Odovzdané do prepisu", "Via.Scripta"); _storage.MoveItemToFolder(it, "prepis"); }
-        LoadFolder(); Flash("prepis"); Msg($"Odovzdané Via.Scripta: {list.Count}");
+        LoadFolder(); Flash("prepis"); Msg($"Odovzdané Na prepis: {list.Count}");
     }
 
     private void BtnFinished_Click(object s, RoutedEventArgs e)
     {
         var list = SelectedMany(); if (list.Count == 0) { Msg("Najprv vyberte diktát."); return; }
         if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
-        if (_folderKey is "finished" or "archive" or "trash" or "fons") { Msg("Tlačidlo Hotové sa používa v priečinkoch A, B a Na prepis."); return; }
+        if (_folderKey is "archive" or "trash" or "fons") { Msg("Tlačidlo Hotové sa používa v priečinkoch A, B, Na prepis a Hotové."); return; }
+        if (_folderKey == FinishKey) { Msg($"Diktát už je v cieli {TitleOf(FinishKey)}."); return; }
         _audio.StopAll();
         string target = "finished";
         foreach (var it in list) target = _storage.Finish(it);
         LoadFolder(); Flash(target);
-        Msg(target == "prepis" ? $"Hotové, odovzdané Na prepis (Via.Scripta): {list.Count}" : $"Presunuté do Hotových: {list.Count}");
+        Msg(target switch { "fons" => $"Odoslané do NIS FONS: {list.Count} (záloha v Archíve)", "prepis" => $"Odovzdané Na prepis: {list.Count}", _ => $"Presunuté do Hotových: {list.Count}" });
     }
 
     private void BtnDelete_Click(object s, RoutedEventArgs e)
@@ -761,7 +754,6 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;
         _settingsService.Save(dlg.Result);
         TxtAuthor.Text = S.DefaultAuthor;
-        _binding = true; CmbSaveTo.SelectedIndex = S.SaveNewTo switch { "folderB" => 1, "prepis" => 2, _ => 0 }; _binding = false;
         StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath);
     }
 

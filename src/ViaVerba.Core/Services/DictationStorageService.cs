@@ -171,27 +171,43 @@ public class DictationStorageService
         SaveMetadata(item);
     }
 
-    /// <summary>Tlacidlo Hotove: podla nastavenia do Hotovych, alebo rovno Na prepis (Via.Scripta).</summary>
+    /// <summary>Ukoncit diktat aj tlacidlo Hotove: podla zvoleneho ciela (NIS FONS, Na prepis, Hotove). Vrati kluc priecinka.</summary>
     public string Finish(DictationItem item)
     {
-        var target = _settings.Current.FinishTarget == FinishTarget.Prepis ? "prepis" : "finished";
-        item.AddHistory("Hotové", target == "prepis" ? "odovzdané na prepis" : "");
-        MoveItemToFolder(item, target);
-        return target;
+        switch (_settings.Current.EffectiveFinishTarget)
+        {
+            case FinishTarget.Fons:
+                SendToFons(item);
+                return "fons";
+            case FinishTarget.Prepis:
+                item.AddHistory("Hotové", "odovzdané na prepis");
+                MoveItemToFolder(item, "prepis");
+                return "prepis";
+            default:
+                item.AddHistory("Hotové");
+                MoveItemToFolder(item, "finished");
+                item.Status = "Hotové"; SaveMetadata(item);
+                return "finished";
+        }
+    }
+
+    /// <summary>
+    /// Posle diktat do NIS FONS: nahravka ide do priecinka FONS (FONS si ju prevezme a zmaze),
+    /// zaloha s historiou ostava vo Via.Verba v Archive.
+    /// </summary>
+    public string SendToFons(DictationItem item)
+    {
+        var dest = ViaVerba.Integration.FonsExport.Export(item.FullWavPath, _settings.Current.PathOf("fons"), _settings.Current.FonsIncludeJson ? item.FullJsonPath : null);
+        item.AddHistory("Odoslané do NIS FONS", Path.GetFileName(dest));
+        MoveItemToFolder(item, "archive");
+        item.Status = "Odoslané do FONS";
+        item.AddHistory("Záloha v Archíve");
+        SaveMetadata(item);
+        return dest;
     }
 
     /// <summary>Zmaze natrvalo, ak to priecinok tak ma nastavene (Kos vzdy). Inak treba volat MoveToTrash.</summary>
     public bool DeleteIsPermanent(string folderKey) => folderKey is "trash" or "fons" || _settings.Current.Policy(folderKey).Delete == DeleteMode.Permanent;
-
-    /// <summary>Posle kopiu do NIS FONS Enterprise a zapise to do historie. Original zostava, kde je.</summary>
-    public string ExportToFons(DictationItem item)
-    {
-        var dest = ViaVerba.Integration.FonsExport.Export(item.FullWavPath, _settings.Current.PathOf("fons"), _settings.Current.FonsIncludeJson ? item.FullJsonPath : null);
-        item.AddHistory("Odoslané do NIS FONS", Path.GetFileName(dest));
-        if (item.FolderKey != "prepis") item.Status = "Odoslané do FONS";
-        SaveMetadata(item);
-        return dest;
-    }
 
     public void MoveToTrash(DictationItem item) { item.AddHistory("Zmazané", "do koša"); MoveItemToFolder(item, "trash"); }
 

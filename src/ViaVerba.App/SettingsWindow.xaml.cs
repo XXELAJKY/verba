@@ -93,7 +93,7 @@ public partial class SettingsWindow : Window
 
     private static string FolderTitle(string k) => k switch
     {
-        "folderA" => "Priečinok A", "folderB" => "Priečinok B", "prepis" => "Na prepis · Via.Scripta",
+        "folderA" => "Priečinok A", "folderB" => "Priečinok B", "prepis" => "Na prepis",
         "finished" => "Hotové", "archive" => "Archív", "trash" => "Kôš", _ => k
     };
 
@@ -104,10 +104,8 @@ public partial class SettingsWindow : Window
         PathRow("Na prepis (vstup Prepisu)", "prepis", Result.PrepisInputPath, h);
 
         h.Children.Add(new TextBlock { Text = "Postup", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
-        var saveKeys = new[] { "folderA", "folderB", "prepis" };
-        Combo(h, "Po „Ukončiť diktát“ uložiť do", new[] { "Priečinok A", "Priečinok B", "Na prepis · Via.Scripta" }, Array.IndexOf(saveKeys, Result.SaveNewTo), i => Result.SaveNewTo = saveKeys[Math.Max(0, i)]);
-        Combo(h, "Tlačidlo ✓ Hotové presunie diktát do", new[] { "Hotové", "Na prepis · Via.Scripta (podľa cesty vyššie)" }, Result.FinishTarget == FinishTarget.Prepis ? 1 : 0, i => Result.FinishTarget = i == 1 ? FinishTarget.Prepis : FinishTarget.Finished);
-        h.Children.Add(Note("Hotové a Na prepis zostávajú dva rôzne priečinky. Druhou voľbou len určíte, že dokončený diktát ide rovno na prepis."));
+        var targets = new[] { FinishTarget.Finished, FinishTarget.Prepis, FinishTarget.Fons };
+        Combo(h, "Ukončiť diktát a Hotové ukladajú do (dá sa prepnúť aj priamo pri nahrávaní)", new[] { "Hotové", "Na prepis", "NIS FONS (len so zapnutou integráciou)" }, Array.IndexOf(targets, Result.FinishTarget), i => Result.FinishTarget = targets[Math.Max(0, i)]);
 
         h.Children.Add(new TextBlock { Text = "Priečinky", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
         PathRow("Priečinok A", "a", Result.FolderAPath, h);
@@ -388,7 +386,7 @@ public partial class SettingsWindow : Window
     {
         var h = PnlIntegr;
         h.Children.Add(new TextBlock { Text = "NIS STAPRO FONS Enterprise", FontWeight = FontWeights.SemiBold, FontSize = 14 });
-        h.Children.Add(Note("FONS preberá diktáty z priečinka správ DSS Playera. Via.Verba tam po ukončení diktátu (alebo tlačidlom → NIS FONS) vloží kópiu nahrávky. Originál zostáva vo Via.Verba, v strome pribudne priečinok NIS FONS Enterprise so súbormi, ktoré ešte čakajú na prevzatie."));
+        h.Children.Add(Note("FONS preberá diktáty z priečinka správ DSS Playera. Keď je pri nahrávaní zvolené „Uložiť do: NIS FONS“, Ukončiť diktát aj Hotové pošlú nahrávku do FONS a záloha s históriou zostane vo Via.Verba v Archíve. V strome pribudne priečinok NIS FONS Enterprise so súbormi, ktoré ešte čakajú na prevzatie."));
         Check(h, "Zapnúť integráciu s NIS STAPRO FONS Enterprise", Result.FonsEnabled, v => Result.FonsEnabled = v);
         h.Children.Add(Label("Výstupný priečinok (pevne daný, ak neexistuje, vytvorí sa)"));
         var dp = new DockPanel();
@@ -402,7 +400,6 @@ public partial class SettingsWindow : Window
         dp.Children.Add(open);
         dp.Children.Add(new TextBox { Text = ViaVerba.Integration.FonsExport.FixedPath, IsReadOnly = true, Padding = new Thickness(5, 4, 5, 4), Background = (Brush)FindResource("Bar") });
         h.Children.Add(dp);
-        Check(h, "Nový diktát má predvolene zapnuté „a do NIS FONS“ (diktujúci to môže pri každom diktáte vypnúť)", Result.FonsSendByDefault, v => Result.FonsSendByDefault = v);
         Check(h, "Kopírovať do FONS aj súbor vlastností (.json)", Result.FonsIncludeJson, v => Result.FonsIncludeJson = v);
         h.Children.Add(Note("FONS preberá WAV, na názve súboru nezáleží. Po prevzatí FONS súbor z priečinka zmaže, preto priečinok NIS FONS Enterprise v strome ukazuje len diktáty, ktoré ešte čakajú na prevzatie. Zmazaním v ňom diktát z FONS stiahnete späť, kým ho FONS neprevezme."));
     }

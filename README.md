@@ -46,3 +46,11 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **NIS FONS**: Nastavenia → Integrácie. Výstup je pevne `C:\Users\Public\Documents\DSSPlayer\Message\FolderA` (vytvorí sa, ak neexistuje). Po zapnutí pribudne v strome priečinok NIS FONS Enterprise, pri nahrávaní voľba „a do NIS FONS“ (predvolená hodnota v nastaveniach) a tlačidlo → NIS FONS pre neskoršie rozhodnutie. Do FONS ide kópia (cez .part), originál zostáva vo Via.Verba. Overené so STAPRO: FONS preberá WAV, na názve súboru nezáleží a po prevzatí súbor z priečinka zmaže.
 - **Hotové / K prepisu**: šípka ▾ pri tlačidle prepína, kam tlačidlo presúva; text tlačidla to ukazuje.
 - **Ovládanie bez duplicít**: klasické menu ODMS je preč (vo Via.Scripta bude horné menu). V hlavičke sú Import, Nastavenia a Pomoc; diktáty ovláda panel nástrojov, priečinky pravý klik alebo ⋯ v strome. F5 obnoví zoznam, Del zmaže, Ctrl+I importuje.
+
+
+## 0.4: Uložiť do (NIS FONS / Na prepis / Hotové)
+
+- Panel nahrávania: **● Nový diktát** · prehrávač · **● nahrávať** · **■ Stop** (diktát zostáva otvorený) · **Ukončiť diktát** (čierne) · **Hotové** (červené) · prepínač **Uložiť do: NIS FONS | Na prepis | Hotové**.
+- Platí vždy len jeden cieľ a program si pamätá poslednú voľbu. Obe tlačidlá ukazujú, kam diktát pôjde.
+- **NIS FONS**: nahrávka ide do priečinka FONS (FONS si ju prevezme a zmaže), záloha s históriou zostáva vo Via.Verba v Archíve. Poloha NIS FONS je len pri zapnutej integrácii.
+- Výber „Po ukončení uložiť do A/B“ je zrušený; do A a B sa diktát presúva myšou. „Na prepis · Via.Scripta“ sa volá len „Na prepis“.

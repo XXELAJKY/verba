@@ -355,6 +355,27 @@ public class FolderPolicyTests
     }
 
     [Fact]
+    public void FinishToFonsMovesToFonsAndKeepsBackupInArchive()
+    {
+        var (s, st, root) = Setup();
+        Assert.Equal(@"C:\Users\Public\Documents\DSSPlayer\Message\FolderA", new AppSettings().PathOf("fons"));
+        s.Current.FonsPathOverride = Path.Combine(root, "FONS");
+        s.Current.FinishTarget = FinishTarget.Fons;
+        s.Current.FonsEnabled = false;                       // vypnuta integracia: ide do Hotovych
+        var a = Add(st, s.Current.FolderAPath, "folderA", "Nové", DateTime.Now);
+        Assert.Equal("finished", st.Finish(a));
+        s.Current.FonsEnabled = true;
+        var b = Add(st, s.Current.FolderAPath, "folderA", "Nové", DateTime.Now);
+        var name = b.FileName;
+        Assert.Equal("fons", st.Finish(b));
+        Assert.True(File.Exists(Path.Combine(root, "FONS", name)));
+        Assert.False(File.Exists(Path.Combine(root, "FONS", Path.ChangeExtension(name, ".json"))));
+        Assert.StartsWith(s.Current.ArchivePath, b.FullWavPath);
+        Assert.Equal("Odoslané do FONS", st.LoadSingleItem(b.FullWavPath, "archive").Status);
+        Assert.Empty(st.LoadFolderItems("folderA"));
+    }
+
+    [Fact]
     public void TrashRestoresToOriginalSubfolder()
     {
         var (s, st, _) = Setup();
