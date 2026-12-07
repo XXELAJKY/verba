@@ -133,8 +133,8 @@ public class MiniPlayerWindow : Window
         _rec.IsEnabled = !recording;
         _rec.ToolTip = hasSession ? "Nahrávať od pozície" : "Nový diktát";
         _fin.IsEnabled = hasSession;
-        _done.IsEnabled = hasSession || canDone;
-        _done.ToolTip = hasSession ? "Hotové: uloží diktát a prepne do celého okna" : "Hotové: presunie vybraný diktát a prepne do celého okna";
+        _done.IsEnabled = true;
+        _done.ToolTip = hasSession ? "Hotové: uloží diktát a prepne do celého okna" : "Hotové: prepne do celého okna";
         _fin.ToolTip = "Ukončiť diktát: uloží diktát, mini zostáva pripravený na ďalší diktát (Ctrl+Alt+F3)";
         _finTo.Text = targetLabel; _doneTo.Text = targetLabel;
         _segFons.Visibility = fonsEnabled ? Visibility.Visible : Visibility.Collapsed;

@@ -203,7 +203,7 @@ public partial class MainWindow : Window
             _mini.Done += () =>
             {
                 if (IsRecording) FinishDictation(openMain: true);          // ulozi a prepne na velke okno
-                else { BtnFinished_Click(this, rs); HideMini(); }
+                else HideMini();                                             // po Ukoncit diktat: len prepne na velke okno
             };
             _mini.Expand += () => HideMini();
             _mini.TargetChanged += t => SetTarget(t);
