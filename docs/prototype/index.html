@@ -44,7 +44,7 @@ button,select,input{font:inherit;color:inherit}
 .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
 .play{padding:6px 12px;border-bottom:1px solid var(--line);display:grid;gap:6px}
 .r1{display:flex;gap:10px;align-items:center}
-.tr{display:flex;gap:4px}
+.tr{display:flex;gap:4px;flex:1 1 100%;align-items:center}
 .pb{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:grid;place-items:center}
 .pb:hover:not(:disabled){border-color:var(--brand)}.pb:disabled{opacity:.4;cursor:not-allowed}
 .pb[hidden]{display:none}
@@ -180,6 +180,10 @@ body.minimode .mplay{display:block}
 .mplay .mst{font-size:11px;color:var(--mut);padding:0 10px 8px;display:flex;justify-content:space-between}
 .minib{display:none}
 .mseg{display:flex;align-items:center;gap:8px;padding:0 10px 8px;font-size:12px;color:var(--mut)}.mseg .sg{padding:4px 10px;font-size:12px}
+.sendb{margin-left:auto;border:1px solid var(--line);background:var(--panel);font-weight:600;padding:7px 14px}
+.r1{box-sizing:border-box;max-width:100%}.r1 .seek{min-width:0!important;flex:1 1 300px}.tr .gap{width:8px}.tr{flex-wrap:nowrap}
+.play>*{min-width:0}
+.newd{min-width:108px}.fin{min-width:104px}.tr{gap:3px}
 </style>
 </head>
 <body>
@@ -200,11 +204,6 @@ body.minimode .mplay{display:block}
   </div>
 
   <div class="tool" role="toolbar" aria-label="Štandardný panel">
-    <button class="tb" id="tSend">⇪ Odoslať…</button>
-    <span class="sep"></span>
-    <button class="tb" id="tMark">⚑ Značka</button>
-    <button class="tb" id="tDel">Zmazať</button>
-    <span class="sep"></span>
     <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor" style="width:300px"><option>prof. MUDr. Autor Test, PhD., MPH</option><option>MUDr. Autor Dva</option><option>doc. MUDr. Autor Tri, CSc.</option></select></label>
     <button class="tb setb" id="bSettings" title="Všetky nastavenia: priečinky, zariadenie, používateľ, odoslanie a cloud, integrácie">⚙ Nastavenia</button>
   </div>
@@ -220,6 +219,8 @@ body.minimode .mplay{display:block}
         <button class="pb" id="pFf" title="Pretočiť vpred">▶▶</button>
         <button class="pb" id="pNext" title="Ďalšia značka">⏩︎</button>
         <button class="pb" id="pEnd" title="Na koniec">⏭</button>
+        <button class="pb" id="tMark" title="Vložiť / zmazať značku (Ctrl+Alt+F4)" style="margin-left:6px">⚑</button>
+        <button class="pb" id="tDel" title="Zmazať vybrané diktáty (Del)">🗑</button>
         <button class="pb rec" id="pRec" title="Nahrávať od pozície" disabled>●</button>
         <button class="pb" id="pStopB" title="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený" disabled>■</button>
         <button class="fin blk" id="pStop" title="Finish dictation: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)" disabled>Ukončiť diktát<small class="to">→ Na prepis</small></button>
@@ -232,6 +233,7 @@ body.minimode .mplay{display:block}
           <button class="sg" data-t="Prepis" role="radio" aria-checked="true">Na prepis</button>
           <button class="sg" data-t="Hotové" role="radio">Hotové</button>
         </span>
+        <button class="tb sendb" id="tSend" title="Odoslať vybrané diktáty: e-mail, FTP, cloud">⇪ Odoslať…</button>
       </div>
       <div class="seek"><div class="ticks" id="ticks"></div><input type="range" id="seek" min="0" max="100" value="0" aria-label="Poloha"></div>
       <div class="time" id="time">00:00:00 / 00:00:00</div>
@@ -240,6 +242,7 @@ body.minimode .mplay{display:block}
       <label>Priorita <select id="prio"><option>Normálna</option><option>Statim (!)</option></select></label>
       <label>Komentár <input type="text" id="cmt" size="22" placeholder="Pokyn pre prepis"></label>
       <label>Rýchlosť <select id="speed"><option value="0.7">0,7×</option><option value="1" selected>1,0×</option><option value="1.3">1,3×</option><option value="1.6">1,6×</option><option value="2">2,0×</option></select></label>
+      <button class="tb" id="bOut" title="Kde sa prehráva zvuk: diktafón alebo reproduktory počítača" style="border:1px solid var(--line)">🎙 Diktafón</button>
       <label id="recModeL" hidden>Nahrávanie <select id="recMode"><option>Prepísať od pozície</option><option>Vložiť na pozíciu</option><option>Pripojiť na koniec</option></select></label>
       <label><input type="checkbox" id="nc" checked> Potlačenie šumu</label>
       <label>Tón <select><option>Neutrálny</option><option>Jasný</option><option>Hlboký</option></select></label>
@@ -572,6 +575,7 @@ $('#bMini').onclick=()=>{if(sess)miniOn()};
 const _start=startRec;startRec=function(){_start();if(sess&&$('#optMini').checked)miniOn();$('#bMini').style.display=sess?'inline-block':'none'};
 const _stop=stopRec;stopRec=function(){const was=!!sess;_stop();if(was){miniOff();$('#bMini').style.display='none'}};
 $('#tNew').onclick=startRec;$('#pStop').onclick=stopRec;
+$('#bOut').onclick=()=>{const d=$('#bOut').textContent.includes('Diktafón');$('#bOut').textContent=d?'🔈 Reproduktory':'🎙 Diktafón';toast(d?'Prehrávanie v reproduktoroch počítača.':'Prehrávanie v diktafóne.')};
 renderKeys();renderDest();updFin();render();
 </script>
 </body>
