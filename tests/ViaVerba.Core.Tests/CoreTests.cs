@@ -167,6 +167,8 @@ public class SettingsTests
         Assert.True(back.DeliveryTargets[2].IsConfigured);
         Assert.False(back.DeliveryTargets[0].IsConfigured);
         Assert.DoesNotContain("assword", json);
+        s.MiniLeft = 120; var again = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(System.Text.Json.JsonSerializer.Serialize(s))!;
+        Assert.Equal(120, again.MiniLeft);
     }
 }
 

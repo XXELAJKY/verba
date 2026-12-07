@@ -206,8 +206,8 @@ public partial class MainWindow : Window
             _mini.Loaded += (_, _) =>
             {
                 var wa = SystemParameters.WorkArea;
-                _mini.Left = double.IsNaN(S.MiniLeft) ? wa.Left + (wa.Width - _mini.ActualWidth) / 2 : Math.Clamp(S.MiniLeft, wa.Left, wa.Right - 120);
-                _mini.Top = double.IsNaN(S.MiniTop) ? wa.Top + 20 : Math.Clamp(S.MiniTop, wa.Top, wa.Bottom - 60);
+                _mini.Left = S.MiniLeft is double l ? Math.Clamp(l, wa.Left, wa.Right - 120) : wa.Left + (wa.Width - _mini.ActualWidth) / 2;
+                _mini.Top = S.MiniTop is double t ? Math.Clamp(t, wa.Top, wa.Bottom - 60) : wa.Top + 20;
             };
             SyncMini();
             _mini.Show();
@@ -221,7 +221,7 @@ public partial class MainWindow : Window
     {
         if (_mini != null)
         {
-            if (!double.IsNaN(_mini.Left)) { S.MiniLeft = _mini.Left; S.MiniTop = _mini.Top; try { _settingsService.Save(S); } catch { } }
+            if (!double.IsNaN(_mini.Left) && !double.IsNaN(_mini.Top)) { S.MiniLeft = _mini.Left; S.MiniTop = _mini.Top; try { _settingsService.Save(S); } catch { } }
             _mini.AllowClose = true; _mini.Close(); _mini = null;
         }
         if (_closing) return;
