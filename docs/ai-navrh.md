@@ -1,0 +1,28 @@
+# Via.Verba 0.8.x AI – návrh (prototyp)
+
+Zosúladené s handoffom Via.Scripta (AI 1, AI 2, Dávka): rovnaké kódy služieb (`newton`, `azure`, `whisper`, `wlocal`, kombá `+claude`), len overené služby, anonymizácia predvolene zapnutá, schvaľovanie opráv, kľúče spoločné s Via.Scripta (`%LOCALAPPDATA%\ViaScripta\ai-keys.dat`, DPAPI), adresáre `01_Nahravky_WAV`, `02_Hotove_Prepisy`, `03_Rozpracovane`.
+
+## Režimy diktovania (pás Autor)
+1. **Klasický** – ako doteraz.
+2. **Nahrať + AI** – po Ukončiť diktát: prepis (zvolené kombo) → anonymizácia → Claude → editor so schválením opráv.
+   - **1a Dávka** – viac nahrávok naraz: služba/kombo, režim Hneď / Lacnejšie (Claude Message Batches), súbežnosť, odhad ceny, fronta prepis → anonymizácia → oprava → kontrola.
+3. **Priamo cez AI** – živý prepis počas diktovania (Azure Speech real-time, sk-SK, swedencentral); po ukončení oprava Claude nad hotovým textom rovnakým promptom → editor. Nová vec, v jadre Via.Scripta zatiaľ nie je.
+
+## Editor prepisu (RTF)
+- Text rozdelený do častí šablóny (štruktúrovaný výstup `sections[title,text]`), zmeny od AI zvýraznené, panel „Návrh opráv AI“ (`changes[type,original,corrected]`) s prijatím/zamietnutím po jednej aj všetkých.
+- Formátovanie (B/I/U, nadpis, zoznam, písmo), prehranie nahrávky.
+- Uložiť rozpracované → `03_Rozpracovane` (RTF), Hotové → `02_Hotove_Prepisy` (`Priezvisko_Meno.docx`), export RTF a Word.
+
+## Šablóny, slovník, samoučenie
+- Šablóny: názov, časti (jedna na riadok), platnosť pre autora / typ práce.
+- Slovník pre Claude: výraz → správne / vysvetlenie (pribalí sa k promptu).
+- Samoučenie: opravy po AI sa zaznamenajú, opakované sa navrhnú do slovníka; nič bez schválenia.
+- Plánované: Claude vyplní priamo pripravené šablóny Word (polia/záložky).
+
+## Nastavenia → AI
+Stav služieb Nenastavené / Neoverené / Overené + test, model Claude (Opus 5.5 predvolený, Sonnet, Haiku), skrytie kombinácií, GDPR (anonymizácia, cloud len EÚ; Whisper API a Amazon – overiť DPA).
+
+## Otvorené
+- Napojenie na `ViaScripta.Core` (net10.0) – Via.Verba je net8.0: buď prejsť na .NET 10, alebo spoločnú knižnicu.
+- Živý prepis (streaming) – nové v jadre; Azure real-time vs. Amazon Transcribe vs. lokálny Whisper po úsekoch.
+- Zápis do change logu Via.Scripta s označením „· Diktovanie“.
