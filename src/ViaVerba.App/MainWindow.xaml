@@ -89,7 +89,11 @@
                         <Button Style="{StaticResource RoundBtn}" Content="▶▶" ToolTip="Pretočiť vpred" Click="BtnFw_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏩" ToolTip="Ďalšia značka" Click="BtnNextMark_Click"/>
                         <Button Style="{StaticResource RoundBtn}" Content="⏭" ToolTip="Na koniec" Click="BtnEnd_Click"/>
-                        <Button x:Name="BtnStopRec" Style="{StaticResource RoundBtn}" Background="{StaticResource Rec}" Foreground="White" Content="■" ToolTip="Stop nahrávania" Click="BtnStop_Click" Visibility="Collapsed"/>
+                        <Button x:Name="BtnRecBtn" Style="{StaticResource RoundBtn}" Width="40" Height="40" Background="{StaticResource Rec}" Foreground="White" Content="●" Click="BtnRec_Click" Visibility="Collapsed"/>
+                        <ComboBox x:Name="CmbRecMode" Width="150" Margin="6,0,0,0" VerticalAlignment="Center" SelectedIndex="0" Visibility="Collapsed" ToolTip="Ako sa nahráva po návrate v zázname" SelectionChanged="CmbRecMode_SelectionChanged">
+                            <ComboBoxItem Content="Prepísať od pozície"/><ComboBoxItem Content="Vložiť na pozíciu"/><ComboBoxItem Content="Pripojiť na koniec"/>
+                        </ComboBox>
+                        <Button x:Name="BtnStopRec" Style="{StaticResource ToolBtn}" Margin="8,0,0,0" Background="{StaticResource Ok}" Foreground="White" Content="■ Ukončiť diktát" ToolTip="Finish dictation: uloží diktát" Click="BtnStop_Click" Visibility="Collapsed"/>
                     </StackPanel>
                     <Grid VerticalAlignment="Center" Margin="0,0,12,0">
                         <Canvas x:Name="MarkCanvas" Height="8" VerticalAlignment="Top" IsHitTestVisible="False"/>

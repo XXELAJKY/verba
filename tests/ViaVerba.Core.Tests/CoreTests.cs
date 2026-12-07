@@ -266,3 +266,46 @@ public class OdmsScannerTests
         Assert.Equal("Autor Dva", s.DefaultAuthor);
     }
 }
+
+public class WavSegmentTests
+{
+    private static string Make(int[] samples)
+    {
+        var p = Path.Combine(Path.GetTempPath(), "vvw_" + Guid.NewGuid().ToString("N") + ".wav");
+        using var w = new NAudio.Wave.WaveFileWriter(p, new NAudio.Wave.WaveFormat(16000, 16, 1));
+        foreach (var x in samples) w.Write(BitConverter.GetBytes((short)x), 0, 2);
+        return p;
+    }
+    private static short[] Read(string p)
+    {
+        using var r = new NAudio.Wave.WaveFileReader(p); var b = new byte[r.Length]; r.Read(b, 0, b.Length);
+        var o = new short[b.Length / 2]; Buffer.BlockCopy(b, 0, o, 0, b.Length); return o;
+    }
+
+    [Fact]
+    public void OverwriteReplacesFromPositionAndKeepsRest()
+    {
+        var m = Make(new[] { 1, 2, 3, 4, 5, 6 }); var r = Make(new[] { 100, 200 });
+        ViaVerba.Audio.WavSegmentEditor.Merge(m, r, 2 * 2, ViaVerba.Audio.RecordMode.Overwrite);
+        Assert.Equal(new short[] { 1, 2, 100, 200, 5, 6 }, Read(m));
+    }
+
+    [Fact]
+    public void InsertAndAppendKeepEverything()
+    {
+        var m = Make(new[] { 1, 2, 3 }); var r = Make(new[] { 9 });
+        ViaVerba.Audio.WavSegmentEditor.Merge(m, r, 1 * 2, ViaVerba.Audio.RecordMode.Insert);
+        Assert.Equal(new short[] { 1, 9, 2, 3 }, Read(m));
+        var r2 = Make(new[] { 7, 8 });
+        ViaVerba.Audio.WavSegmentEditor.Merge(m, r2, 0, ViaVerba.Audio.RecordMode.Append);
+        Assert.Equal(new short[] { 1, 9, 2, 3, 7, 8 }, Read(m));
+    }
+
+    [Fact]
+    public void OverwriteLongerThanTailExtendsFile()
+    {
+        var m = Make(new[] { 1, 2, 3 }); var r = Make(new[] { 5, 6, 7 });
+        ViaVerba.Audio.WavSegmentEditor.Merge(m, r, 2 * 2, ViaVerba.Audio.RecordMode.Overwrite);
+        Assert.Equal(new short[] { 1, 2, 5, 6, 7 }, Read(m));
+    }
+}

@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using ViaVerba.Audio;
 using ViaVerba.Hid;
 using ViaVerba.Import;
 using ViaVerba.Models;
@@ -87,7 +88,7 @@ public partial class MainWindow : Window
     private void Msg(string text) => TxtStMsg.Text = text;
     private DictationItem? Selected => DgList.SelectedItem as DictationItem;
     private List<DictationItem> SelectedMany() => DgList.SelectedItems.Cast<DictationItem>().ToList();
-    private bool IsRecording => _audio.Mode is EngineMode.Recording or EngineMode.PausedRecording;
+    private bool IsRecording => _audio.HasSession;
 
     private void RefreshFolderPaths()
     {
@@ -166,11 +167,12 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         PbLevel.Value = Math.Min(100, _audio.CurrentLevel * 120.0);
-        if (_audio.Mode == EngineMode.Recording && _recording != null)
+        if (_audio.HasSession && _recording != null)
         {
-            var pos = _audio.CurrentPosition;
-            _recording.DurationSeconds = pos.TotalSeconds;
-            TxtTime.Text = $"{Fmt(pos)} (nahrávanie)";
+            var pos = _audio.CurrentPosition; var tot = _audio.TotalDuration;
+            _recording.DurationSeconds = tot.TotalSeconds;
+            TxtTime.Text = $"{Fmt(pos)} / {Fmt(tot)}" + (_audio.Mode == EngineMode.Recording ? " ●" : "");
+            if (!_dragging) { SldTimeline.Maximum = Math.Max(1, tot.TotalSeconds); SldTimeline.Value = Math.Min(pos.TotalSeconds, SldTimeline.Maximum); }
         }
         else if (_audio.Mode == EngineMode.Playing && Selected != null)
         {
@@ -185,12 +187,16 @@ public partial class MainWindow : Window
         if (!_ready) return;
         bool rec = IsRecording;
         BtnStopRec.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
-        BtnPlayBtn.Content = _audio.Mode is EngineMode.Playing or EngineMode.Recording ? "❚❚" : (_audio.Mode == EngineMode.PausedRecording ? "●" : "▶");
+        BtnPlayBtn.Content = _audio.Mode is EngineMode.Playing ? "❚❚" : "▶";
+        BtnRecBtn.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
+        BtnRecBtn.Content = _audio.Mode == EngineMode.Recording ? "❚❚" : "●";
+        BtnRecBtn.ToolTip = _audio.Mode == EngineMode.Recording ? "Pozastaviť nahrávanie" : "Nahrávať od tejto pozície";
+        CmbRecMode.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
         BtnNewBig.IsEnabled = !rec;
         TxtStMode.Text = _audio.Mode switch
         {
             EngineMode.Recording => "● Nahrávam", EngineMode.Playing => "Prehrávam",
-            EngineMode.PausedRecording or EngineMode.PausedPlaying => "Pozastavené", _ => "Pripravené"
+            EngineMode.PausedRecording => "Diktát: pozastavené", EngineMode.PausedPlaying => "Pozastavené", _ => "Pripravené"
         };
     }
 
@@ -208,7 +214,7 @@ public partial class MainWindow : Window
             Author = S.DefaultAuthor, RecordType = "Diktát", Note = TxtComment.Text, FormatLabel = $"WAV {S.SampleRate / 1000.0:0.#} kHz",
             CreatedAt = DateTime.Now, DeviceModel = S.SelectedMicModel
         };
-        try { _audio.StartRecording(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); }
+        try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         if (_folderKey != key) { _folderKey = key; LstFolders.SelectedItem = _cards.First(c => c.Key == key); }
         _items.Insert(0, _recording);
@@ -233,12 +239,25 @@ public partial class MainWindow : Window
         switch (_audio.Mode)
         {
             case EngineMode.Recording: _audio.Pause(); return;
-            case EngineMode.PausedRecording when _recording != null: _audio.StartRecording(_recording.FullWavPath, S.AudioDeviceIndex, S.SampleRate, S.Channels); return;
             case EngineMode.Playing: _audio.Pause(); return;
         }
+        if (_audio.HasSession) { _audio.PlaySession(); return; }
         var it = Selected; if (it == null) { Msg("Najprv vyberte diktát."); return; }
         _audio.Play(it.FullWavPath);
         Msg("Prehráva sa: " + it.FileName);
+    }
+
+    private void BtnRec_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_audio.HasSession) { BtnNew_Click(sender, e); return; }
+        if (_audio.Mode == EngineMode.Recording) _audio.Pause();
+        else { try { _audio.RecordHere(); } catch (Exception ex) { Msg("Nahrávanie sa nepodarilo: " + ex.Message); } }
+    }
+
+    private void CmbRecMode_SelectionChanged(object s, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return;
+        _audio.RecMode = CmbRecMode.SelectedIndex switch { 1 => RecordMode.Insert, 2 => RecordMode.Append, _ => RecordMode.Overwrite };
     }
 
     private void BtnStart_Click(object s, RoutedEventArgs e) => _audio.SeekAbsolute(TimeSpan.Zero);
@@ -273,7 +292,7 @@ public partial class MainWindow : Window
     }
 
     private void Sld_PreviewMouseDown(object s, MouseButtonEventArgs e) => _dragging = true;
-    private void Sld_PreviewMouseUp(object s, MouseButtonEventArgs e) { _dragging = false; if (!IsRecording) _audio.SeekAbsolute(TimeSpan.FromSeconds(SldTimeline.Value)); }
+    private void Sld_PreviewMouseUp(object s, MouseButtonEventArgs e) { _dragging = false; if (_audio.Mode != EngineMode.Recording) _audio.SeekAbsolute(TimeSpan.FromSeconds(SldTimeline.Value)); }
     private void Sld_SizeChanged(object s, SizeChangedEventArgs e) => DrawMarks(Selected);
 
     private void CmbSpeed_SelectionChanged(object s, SelectionChangedEventArgs e)
@@ -425,7 +444,7 @@ public partial class MainWindow : Window
         var rs = new RoutedEventArgs();
         switch (a)
         {
-            case DictationAction.Record: if (!IsRecording) BtnNew_Click(this, rs); else if (_audio.Mode == EngineMode.PausedRecording) BtnPlay_Click(this, rs); break;
+            case DictationAction.Record: BtnRec_Click(this, rs); break;
             case DictationAction.NewDictation: BtnNew_Click(this, rs); break;
             case DictationAction.Stop: BtnStop_Click(this, rs); break;
             case DictationAction.Play: if (_audio.Mode != EngineMode.Playing) BtnPlay_Click(this, rs); break;

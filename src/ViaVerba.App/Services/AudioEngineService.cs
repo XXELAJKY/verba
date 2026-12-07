@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using ViaVerba.Audio;
 
 namespace ViaVerba.Services;
 
@@ -11,10 +12,15 @@ public enum EngineMode { Idle, Recording, Playing, PausedRecording, PausedPlayin
 public class AudioEngineService : IDisposable
 {
     private WaveInEvent? _waveIn;
-    private WaveFileWriter? _waveWriter;
+    private WaveFileWriter? _tempWriter;
+    private readonly object _lock = new();
+    private string? _sessionPath, _recTemp;
+    private WaveFormat? _fmt;
+    private int _deviceIndex;
+    private long _recStartBytes, _mainTotalBytes;
+    private RecordMode _segMode;
     private WaveOutEvent? _waveOut;
     private AudioFileReader? _audioReader;
-    private string? _activeRecordPath;
     private float _playbackSpeed = 1.0f;
     private TempoSampleProvider? _tempo;
 
@@ -33,15 +39,15 @@ public class AudioEngineService : IDisposable
         return list;
     }
 
+    public bool HasSession => _sessionPath != null;
+    public RecordMode RecMode { get; set; } = RecordMode.Overwrite;
+
     public TimeSpan CurrentPosition
     {
         get
         {
-            if (Mode is EngineMode.Recording or EngineMode.PausedRecording)
-            {
-                if (_waveWriter == null || _waveWriter.WaveFormat.AverageBytesPerSecond == 0) return TimeSpan.Zero;
-                return TimeSpan.FromSeconds((double)_waveWriter.Length / _waveWriter.WaveFormat.AverageBytesPerSecond);
-            }
+            if (Mode == EngineMode.Recording)
+                return Bytes((_recStartBytes + (_tempWriter?.Length ?? 0)));
             return _audioReader?.CurrentTime ?? TimeSpan.Zero;
         }
     }
@@ -50,39 +56,53 @@ public class AudioEngineService : IDisposable
     {
         get
         {
-            if (Mode is EngineMode.Recording or EngineMode.PausedRecording) return CurrentPosition;
+            if (Mode == EngineMode.Recording)
+            {
+                long w = _tempWriter?.Length ?? 0;
+                return Bytes(_segMode == RecordMode.Overwrite ? Math.Max(_mainTotalBytes, _recStartBytes + w) : _mainTotalBytes + w);
+            }
             return _audioReader?.TotalTime ?? TimeSpan.Zero;
         }
     }
 
-    public void StartRecording(string targetWavPath, int deviceIndex, int sampleRate, int channels)
-    {
-        if (Mode == EngineMode.PausedRecording && _waveIn != null)
-        {
-            _waveIn.StartRecording();
-            Mode = EngineMode.Recording;
-            StateChanged?.Invoke();
-            return;
-        }
+    private TimeSpan Bytes(long b) => _fmt == null || _fmt.AverageBytesPerSecond == 0 ? TimeSpan.Zero : TimeSpan.FromSeconds((double)b / _fmt.AverageBytesPerSecond);
+    private long ToBytes(TimeSpan t) { if (_fmt == null) return 0; long b = (long)(t.TotalSeconds * _fmt.AverageBytesPerSecond); return b / _fmt.BlockAlign * _fmt.BlockAlign; }
 
+    /// <summary>Zacne novu relaciu diktatu: prazdny WAV a nahravanie. Relacia trva az do StopAll (Ukoncit diktat).</summary>
+    public void BeginSession(string targetWavPath, int deviceIndex, int sampleRate, int channels)
+    {
         StopAll();
         Directory.CreateDirectory(Path.GetDirectoryName(targetWavPath)!);
-        _activeRecordPath = targetWavPath;
+        _fmt = new WaveFormat(sampleRate, 16, channels);
+        using (new WaveFileWriter(targetWavPath, _fmt)) { }
+        _sessionPath = targetWavPath; _deviceIndex = deviceIndex;
+        try { RecordHere(); }
+        catch { _sessionPath = null; throw; }
+    }
 
-        var format = new WaveFormat(sampleRate, 16, channels);
-        _waveWriter = new WaveFileWriter(targetWavPath, format);
+    /// <summary>Nahrava od aktualnej pozicie (podla RecMode: prepisat, vlozit, pripojit na koniec).</summary>
+    public void RecordHere()
+    {
+        if (_sessionPath == null || _fmt == null || Mode == EngineMode.Recording) return;
+        long pos = 0;
+        if (_audioReader != null) pos = ToBytes(_audioReader.CurrentTime);
+        StopPlaybackOnly();
+        long total; using (var r = new WaveFileReader(_sessionPath)) total = r.Length;
+        _mainTotalBytes = total;
+        _segMode = RecMode;
+        _recStartBytes = _segMode == RecordMode.Append ? total : Math.Min(pos, total);
 
+        _recTemp = _sessionPath + ".rec";
+        _tempWriter = new WaveFileWriter(_recTemp, _fmt);
         _waveIn = new WaveInEvent
         {
-            DeviceNumber = Math.Max(0, Math.Min(deviceIndex, Math.Max(0, WaveInEvent.DeviceCount - 1))),
-            WaveFormat = format,
+            DeviceNumber = Math.Max(0, Math.Min(_deviceIndex, Math.Max(0, WaveInEvent.DeviceCount - 1))),
+            WaveFormat = _fmt,
             BufferMilliseconds = 50
         };
-
         _waveIn.DataAvailable += (_, e) =>
         {
-            if (Mode != EngineMode.Recording || _waveWriter == null) return;
-            _waveWriter.Write(e.Buffer, 0, e.BytesRecorded);
+            lock (_lock) { _tempWriter?.Write(e.Buffer, 0, e.BytesRecorded); }
             float max = 0f;
             for (int i = 0; i + 1 < e.BytesRecorded; i += 2)
             {
@@ -92,16 +112,47 @@ public class AudioEngineService : IDisposable
             }
             CurrentLevel = max;
         };
-
-        _waveIn.StartRecording();
         Mode = EngineMode.Recording;
+        _waveIn.StartRecording();
         StateChanged?.Invoke();
+    }
+
+    private void StopPlaybackOnly()
+    {
+        var wo = _waveOut; _waveOut = null;
+        if (Mode is EngineMode.Playing or EngineMode.PausedPlaying) Mode = EngineMode.Idle;
+        if (wo != null) { try { wo.Stop(); } catch { } wo.Dispose(); }
+        _audioReader?.Dispose(); _audioReader = null; _tempo = null;
+    }
+
+    /// <summary>Ukonci aktualny usek nahravania, zlucit ho do hlavneho WAV a otvori prehravac na pozicii za nahratym usekom.</summary>
+    private void FinishSegment()
+    {
+        if (_waveIn != null) { try { _waveIn.StopRecording(); } catch { } _waveIn.Dispose(); _waveIn = null; }
+        long recLen;
+        lock (_lock) { recLen = _tempWriter?.Length ?? 0; _tempWriter?.Dispose(); _tempWriter = null; }
+        CurrentLevel = 0;
+        if (_sessionPath == null || _recTemp == null) return;
+        WavSegmentEditor.Merge(_sessionPath, _recTemp, _recStartBytes, _segMode);
+        try { File.Delete(_recTemp); } catch { }
+        _recTemp = null;
+        _audioReader = new AudioFileReader(_sessionPath);
+        _audioReader.CurrentTime = Bytes(_recStartBytes + recLen) > _audioReader.TotalTime ? _audioReader.TotalTime : Bytes(_recStartBytes + recLen);
     }
 
     public void Pause()
     {
-        if (Mode == EngineMode.Recording) { _waveIn?.StopRecording(); CurrentLevel = 0; Mode = EngineMode.PausedRecording; StateChanged?.Invoke(); }
+        if (Mode == EngineMode.Recording) { FinishSegment(); Mode = EngineMode.PausedRecording; StateChanged?.Invoke(); }
         else if (Mode == EngineMode.Playing) { _waveOut?.Pause(); CurrentLevel = 0; Mode = EngineMode.PausedPlaying; StateChanged?.Invoke(); }
+    }
+
+    /// <summary>Prehra rozpracovany diktat od aktualnej pozicie.</summary>
+    public void PlaySession()
+    {
+        if (_sessionPath == null || _audioReader == null || Mode == EngineMode.Recording) return;
+        if (Mode == EngineMode.PausedPlaying && _waveOut != null) { _waveOut.Play(); Mode = EngineMode.Playing; StateChanged?.Invoke(); return; }
+        if (_audioReader.CurrentTime >= _audioReader.TotalTime - TimeSpan.FromMilliseconds(100)) _audioReader.CurrentTime = TimeSpan.Zero;
+        StartPlayback();
     }
 
     public void Play(string wavPath)
@@ -117,7 +168,14 @@ public class AudioEngineService : IDisposable
 
         StopAll();
         _audioReader = new AudioFileReader(wavPath);
-        _tempo = new TempoSampleProvider(_audioReader) { Tempo = _playbackSpeed };
+        StartPlayback();
+    }
+
+    private void StartPlayback()
+    {
+        var old = _waveOut; _waveOut = null;
+        if (old != null) { Mode = EngineMode.Idle; try { old.Stop(); } catch { } old.Dispose(); }
+        _tempo = new TempoSampleProvider(_audioReader!) { Tempo = _playbackSpeed };
         var meter = new MeteringSampleProvider(_tempo);
         meter.StreamVolume += (_, e) => { CurrentLevel = e.MaxSampleValues.Length > 0 ? e.MaxSampleValues[0] : 0f; };
 
@@ -127,7 +185,7 @@ public class AudioEngineService : IDisposable
         {
             if (Mode == EngineMode.Playing)
             {
-                Mode = EngineMode.Idle;
+                Mode = HasSession ? EngineMode.PausedRecording : EngineMode.Idle;
                 CurrentLevel = 0;
                 StateChanged?.Invoke();
                 PlaybackCompleted?.Invoke();
@@ -140,7 +198,7 @@ public class AudioEngineService : IDisposable
 
     public void SeekRelative(double deltaSeconds)
     {
-        if (_audioReader == null) return;
+        if (_audioReader == null || Mode == EngineMode.Recording) return;
         var target = _audioReader.CurrentTime + TimeSpan.FromSeconds(deltaSeconds);
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         if (target > _audioReader.TotalTime) target = _audioReader.TotalTime;
@@ -151,7 +209,7 @@ public class AudioEngineService : IDisposable
 
     public void SeekAbsolute(TimeSpan position)
     {
-        if (_audioReader == null) return;
+        if (_audioReader == null || Mode == EngineMode.Recording) return;
         if (position < TimeSpan.Zero) position = TimeSpan.Zero;
         if (position > _audioReader.TotalTime) position = _audioReader.TotalTime;
         _audioReader.CurrentTime = position;
@@ -167,13 +225,14 @@ public class AudioEngineService : IDisposable
 
     public string? StopAll()
     {
-        string? finished = _activeRecordPath;
+        if (Mode == EngineMode.Recording) { try { FinishSegment(); } catch { } }
+        string? finished = _sessionPath;
         if (_waveIn != null) { try { _waveIn.StopRecording(); } catch { } _waveIn.Dispose(); _waveIn = null; }
-        if (_waveWriter != null) { try { _waveWriter.Flush(); _waveWriter.Dispose(); } catch { } _waveWriter = null; }
+        lock (_lock) { try { _tempWriter?.Dispose(); } catch { } _tempWriter = null; }
+        if (_recTemp != null) { try { File.Delete(_recTemp); } catch { } _recTemp = null; }
         if (_waveOut != null) { try { _waveOut.Stop(); } catch { } _waveOut.Dispose(); _waveOut = null; }
         if (_audioReader != null) { _audioReader.Dispose(); _audioReader = null; }
-        _tempo = null;
-        _activeRecordPath = null;
+        _tempo = null; _sessionPath = null;
         CurrentLevel = 0;
         Mode = EngineMode.Idle;
         StateChanged?.Invoke();
