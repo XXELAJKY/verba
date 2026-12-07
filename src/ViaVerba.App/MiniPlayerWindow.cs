@@ -18,7 +18,7 @@ public class MiniPlayerWindow : Window
     private readonly TextBlock _time = new() { FontFamily = new FontFamily("Consolas"), FontWeight = FontWeights.SemiBold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly TextBlock _len = new() { FontSize = 11, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly ProgressBar _level = new() { Height = 6, Maximum = 100, BorderThickness = new Thickness(0), Margin = new Thickness(10, 0, 10, 6) };
-    private readonly Button _play, _rec, _done;
+    private readonly Button _play, _rec, _done, _fin;
     private readonly TextBlock _finTo = new() { FontSize = 10.5, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _doneTo = new() { FontSize = 10.5, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button _segFons, _segPrepis, _segDone;
@@ -49,7 +49,7 @@ public class MiniPlayerWindow : Window
         head.Children.Add(logo);
         head.Children.Add(new TextBlock { Text = "Via.Verba", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         head.Children.Add(_author);
-        var expand = new Button { Content = "⤢", ToolTip = "Rozbaliť celé okno (diktát zostáva otvorený)", Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), FontSize = 14, Padding = new Thickness(8, 0, 10, 0), Cursor = Cursors.Hand };
+        var expand = new Button { Content = "⤢ Celé okno", ToolTip = "Prepnúť do hlavného okna (diktát zostáva otvorený). Späť: ⤡ Mini prehrávač v hlavičke okna.", Style = (Style)FindResource("NavBtn"), Margin = new Thickness(0, 0, 6, 0) };
         expand.Click += (_, _) => Expand?.Invoke();
         DockPanel.SetDock(expand, Dock.Right); DockPanel.SetDock(_state, Dock.Right);
         head.Children.Add(expand); head.Children.Add(_state);
@@ -73,9 +73,9 @@ public class MiniPlayerWindow : Window
         Round("▶▶", "Pretočiť vpred", () => Fw?.Invoke());
         _rec = Round("●", "Nahrávať od pozície", () => Rec?.Invoke(), (Brush)FindResource("Rec"));
         Round("■", "Stop: diktát zostáva otvorený", () => StopB?.Invoke());
-        var fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Finish dictation (Ctrl+Alt+F3)");
+        var fin = _fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Finish dictation (Ctrl+Alt+F3)");
         fin.Margin = new Thickness(8, 0, 0, 0); fin.Click += (_, _) => Finish?.Invoke(); btns.Children.Add(fin);
-        _done = Pill("Hotové", _doneTo, (Brush)FindResource("Rec"), "Hotové: presúva už uložené diktáty (počas diktátu neaktívne)");
+        _done = Pill("Hotové", _doneTo, (Brush)FindResource("Rec"), "Hotové: presunie vybraný uložený diktát (počas diktátu neaktívne)");
         _done.Margin = new Thickness(6, 0, 0, 0); _done.Click += (_, _) => Done?.Invoke(); btns.Children.Add(_done);
         row.Children.Add(btns);
         sp.Children.Add(row);
@@ -111,16 +111,19 @@ public class MiniPlayerWindow : Window
         host.Children.Add(b); return b;
     }
 
-    public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel)
+    public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel,
+        bool hasSession, bool canDone, string? selected)
     {
-        _author.Text = "· " + author;
-        _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : "■ Zastavené";
+        _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "");
+        _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? "■ Zastavené" : "Pripravené";
         _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));
         _time.Text = Fmt(pos); _len.Text = "dĺžka " + Fmt(len);
         _level.Value = Math.Min(100, level * 120.0);
         _play.Content = playing ? "❚❚" : "▶";
         _rec.IsEnabled = !recording;
-        _done.IsEnabled = false;
+        _rec.ToolTip = hasSession ? "Nahrávať od pozície" : "Nový diktát";
+        _fin.IsEnabled = hasSession;
+        _done.IsEnabled = canDone;
         _finTo.Text = targetLabel; _doneTo.Text = targetLabel;
         _segFons.Visibility = fonsEnabled ? Visibility.Visible : Visibility.Collapsed;
         foreach (var b in new[] { _segFons, _segPrepis, _segDone })

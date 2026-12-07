@@ -29,6 +29,7 @@
                     </Border>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnMini" Style="{StaticResource NavBtn}" Content="⤡ Mini prehrávač" Click="BtnMini_Click" ToolTip="Prepnúť do mini prehrávača (malý pruh vždy navrchu). Späť do celého okna: ⤢ v mini prehrávači."/>
                     <Button Style="{StaticResource NavBtn}" Content="⇩ Import" Click="MenuImport_Click" ToolTip="Importovať WAV, DSS alebo DS2 (Ctrl+I)"/>
                     <Button Style="{StaticResource NavBtn}" Content="? Pomoc" Click="MenuAbout_Click"
                             ToolTip="Ctrl+Alt+F1 nahrať · F2 pauza · F3 ukončiť diktát · F4 značka · F5 odoslať · F5 (v okne) obnoviť · Del zmazať"/>
@@ -75,7 +76,6 @@
                         <Button x:Name="BtnFinishedBig" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" Margin="6,0,0,0" Click="BtnFinished_Click" ToolTip="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">
                             <StackPanel><TextBlock Text="Hotové" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtDoneTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
                         </Button>
-                        <Button x:Name="BtnMini" Style="{StaticResource ToolBtn}" Content="⤡ Mini" ToolTip="Zbaliť do mini prehrávača" Margin="8,0,0,0" Click="BtnMini_Click" Visibility="Collapsed"/>
                         <TextBlock Text="Uložiť do" Foreground="{StaticResource Mut}" VerticalAlignment="Center" Margin="18,0,6,0"/>
                         <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="16" Background="White" VerticalAlignment="Center" Padding="2">
                             <StackPanel Orientation="Horizontal">

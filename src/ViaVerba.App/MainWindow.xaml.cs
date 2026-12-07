@@ -189,7 +189,6 @@ public partial class MainWindow : Window
 
     private void ShowMini()
     {
-        if (!IsRecording) return;
         if (_mini == null)
         {
             _mini = new MiniPlayerWindow();
@@ -201,7 +200,7 @@ public partial class MainWindow : Window
             _mini.StopB += () => BtnStopB_Click(this, rs);
             _mini.Finish += () => BtnStop_Click(this, rs);
             _mini.Done += () => BtnFinished_Click(this, rs);
-            _mini.Expand += () => { HideMini(); BtnMini.Visibility = IsRecording ? Visibility.Visible : Visibility.Collapsed; };
+            _mini.Expand += () => HideMini();
             _mini.TargetChanged += t => SetTarget(t);
             _mini.Loaded += (_, _) =>
             {
@@ -233,11 +232,13 @@ public partial class MainWindow : Window
     private void SyncMini()
     {
         if (_mini == null) return;
-        _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, _audio.TotalDuration, _audio.CurrentLevel,
-            _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text);
+        var len = IsRecording ? _audio.TotalDuration : _audio.Mode is EngineMode.Playing or EngineMode.PausedPlaying ? _audio.TotalDuration : TimeSpan.FromSeconds(Selected?.DurationSeconds ?? 0);
+        _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, len, _audio.CurrentLevel,
+            _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text,
+            IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName);
     }
 
-    private void BtnMini_Click(object s, RoutedEventArgs e) { if (IsRecording) { BtnMini.Visibility = Visibility.Collapsed; ShowMini(); } }
+    private void BtnMini_Click(object s, RoutedEventArgs e) => ShowMini();
 
     private void Window_PreviewKeyDown(object s, KeyEventArgs e)
     {
@@ -592,14 +593,14 @@ public partial class MainWindow : Window
         SelectNode("work");
         LoadFolder(path);
         Msg("Nahrávam: " + name + "  ·  ■ Stop, návrat a prehranie, ● pokračovať, na konci Ukončiť diktát");
-        if (S.MiniPlayerOnNew) ShowMini(); else BtnMini.Visibility = Visibility.Visible;
+        if (S.MiniPlayerOnNew) ShowMini();
     }
 
     /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
     private void BtnStop_Click(object sender, RoutedEventArgs e)
     {
         if (!IsRecording) { _audio.StopAll(); return; }
-        HideMini(); BtnMini.Visibility = Visibility.Collapsed;
+        HideMini();
         var it = _recording;
         var dur = _audio.TotalDuration;
         _audio.StopAll();
