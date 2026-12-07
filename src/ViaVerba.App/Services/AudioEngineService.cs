@@ -16,6 +16,7 @@ public class AudioEngineService : IDisposable
     private AudioFileReader? _audioReader;
     private string? _activeRecordPath;
     private float _playbackSpeed = 1.0f;
+    private TempoSampleProvider? _tempo;
 
     public EngineMode Mode { get; private set; } = EngineMode.Idle;
     public float CurrentLevel { get; private set; }
@@ -116,7 +117,8 @@ public class AudioEngineService : IDisposable
 
         StopAll();
         _audioReader = new AudioFileReader(wavPath);
-        var meter = new MeteringSampleProvider(_audioReader);
+        _tempo = new TempoSampleProvider(_audioReader) { Tempo = _playbackSpeed };
+        var meter = new MeteringSampleProvider(_tempo);
         meter.StreamVolume += (_, e) => { CurrentLevel = e.MaxSampleValues.Length > 0 ? e.MaxSampleValues[0] : 0f; };
 
         _waveOut = new WaveOutEvent();
@@ -143,6 +145,7 @@ public class AudioEngineService : IDisposable
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         if (target > _audioReader.TotalTime) target = _audioReader.TotalTime;
         _audioReader.CurrentTime = target;
+        _tempo?.Reset();
         StateChanged?.Invoke();
     }
 
@@ -152,12 +155,14 @@ public class AudioEngineService : IDisposable
         if (position < TimeSpan.Zero) position = TimeSpan.Zero;
         if (position > _audioReader.TotalTime) position = _audioReader.TotalTime;
         _audioReader.CurrentTime = position;
+        _tempo?.Reset();
         StateChanged?.Invoke();
     }
 
     public void SetPlaybackSpeed(float speed)
     {
         _playbackSpeed = speed;
+        if (_tempo != null) _tempo.Tempo = speed;
     }
 
     public string? StopAll()
@@ -167,6 +172,7 @@ public class AudioEngineService : IDisposable
         if (_waveWriter != null) { try { _waveWriter.Flush(); _waveWriter.Dispose(); } catch { } _waveWriter = null; }
         if (_waveOut != null) { try { _waveOut.Stop(); } catch { } _waveOut.Dispose(); _waveOut = null; }
         if (_audioReader != null) { _audioReader.Dispose(); _audioReader = null; }
+        _tempo = null;
         _activeRecordPath = null;
         CurrentLevel = 0;
         Mode = EngineMode.Idle;

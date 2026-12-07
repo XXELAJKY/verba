@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private string _folderKey = "folderA";
     private DictationItem? _recording;
     private bool _ready, _binding, _dragging;
+    private readonly IDssConverter? _dss = DssConverterLocator.Find(AppContext.BaseDirectory);
 
     private AppSettings S => _settingsService.Current;
 
@@ -364,7 +365,7 @@ public partial class MainWindow : Window
         int ok = 0; var errs = new List<string>();
         foreach (var f in dlg.FileNames)
         {
-            try { var wav = DictationImport.Import(f, S.FolderAPath, null); var it = _storage.LoadSingleItem(wav, "folderA"); it.AddHistory("Import", System.IO.Path.GetFileName(f)); _storage.StampIntegrity(it); ok++; }
+            try { var wav = DictationImport.Import(f, S.FolderAPath, _dss); var it = _storage.LoadSingleItem(wav, "folderA"); it.AddHistory("Import", System.IO.Path.GetFileName(f)); _storage.StampIntegrity(it); ok++; }
             catch (Exception ex) { errs.Add($"{System.IO.Path.GetFileName(f)}: {ex.Message}"); }
         }
         LoadFolder();

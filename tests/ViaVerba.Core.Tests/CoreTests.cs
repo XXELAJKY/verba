@@ -4,6 +4,8 @@ using ViaVerba.Delivery;
 using ViaVerba.Hid;
 using ViaVerba.Import;
 using ViaVerba.Models;
+using NAudio.Wave;
+using NAudio.Wave;
 using Xunit;
 
 public class CryptoTests
@@ -165,5 +167,62 @@ public class SettingsTests
         Assert.True(back.DeliveryTargets[2].IsConfigured);
         Assert.False(back.DeliveryTargets[0].IsConfigured);
         Assert.DoesNotContain("assword", json);
+    }
+}
+
+public class TempoTests
+{
+    private static int Count(double tempo)
+    {
+        var fmt = WaveFormat.CreateIeeeFloatWaveFormat(16000, 1);
+        var raw = new BufferedWaveProvider(fmt) { BufferLength = 16000 * 4 * 12, ReadFully = false };
+        var data = new byte[16000 * 4 * 10];
+        for (int i = 0; i < 16000 * 10; i++) BitConverter.GetBytes((float)Math.Sin(2 * Math.PI * 440 * i / 16000.0) * 0.5f).CopyTo(data, i * 4);
+        raw.AddSamples(data, 0, data.Length);
+        var t = new ViaVerba.Services.TempoSampleProvider(raw.ToSampleProvider()) { Tempo = tempo };
+        var buf = new float[4096]; int total = 0, n;
+        while ((n = t.Read(buf, 0, buf.Length)) > 0) total += n;
+        return total;
+    }
+
+    [Fact]
+    public void TempoChangesLength()
+    {
+        Assert.InRange(Count(1.0), 150000, 170000);
+        Assert.InRange(Count(2.0), 70000, 90000);
+        Assert.InRange(Count(0.7), 200000, 250000);
+    }
+}
+
+public class ExternalConverterTests
+{
+    [Fact]
+    public void RunsToolOnCopyAndPicksUpProducedWav()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var d = Path.Combine(Path.GetTempPath(), "vv_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d);
+        var ready = Path.Combine(d, "ready.wav");
+        using (var w = new WaveFileWriter(ready, new WaveFormat(16000, 16, 1))) w.Write(new byte[16000 * 2], 0, 16000 * 2);
+        var tool = Path.Combine(d, "fake-dss.sh");
+        File.WriteAllText(tool, $"#!/bin/sh\ncp '{ready}' ./decoded_by_tool.wav\n[ -n \"$DSS_CODEC_PASSWORD\" ] && echo pw >> ./pw.txt\nexit 0\n");
+        File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var src = Path.Combine(d, "a.dss"); File.WriteAllBytes(src, new byte[] { 2, (byte)'d', (byte)'s', (byte)'s', 0, 0, 0, 0 });
+        var conv = new ViaVerba.Import.ExternalDssConverter(tool, "\"{in}\"") { Password = "tajne" };
+        var outDir = Path.Combine(d, "out");
+        var wav = ViaVerba.Import.DictationImport.Import(src, outDir, conv);
+        Assert.True(File.Exists(wav));
+        Assert.Equal(src, Directory.GetFiles(d, "a.dss").Single());   // povodny subor ostal nedotknuty
+    }
+
+    [Fact]
+    public void FailingToolGivesClearError()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var d = Path.Combine(Path.GetTempPath(), "vv_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d);
+        var tool = Path.Combine(d, "bad.sh"); File.WriteAllText(tool, "#!/bin/sh\necho nope >&2\nexit 3\n");
+        File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var src = Path.Combine(d, "a.ds2"); File.WriteAllBytes(src, new byte[] { 3, (byte)'d', (byte)'s', (byte)'2', 0, 0, 0, 0 });
+        var ex = Assert.Throws<InvalidDataException>(() => ViaVerba.Import.DictationImport.Import(src, Path.Combine(d, "o"), new ViaVerba.Import.ExternalDssConverter(tool, "\"{in}\"")));
+        Assert.Contains("nope", ex.Message);
     }
 }
