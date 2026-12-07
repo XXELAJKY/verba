@@ -465,8 +465,14 @@ public partial class MainWindow : Window
         var wavs = Directory.EnumerateFiles(dir, "*.wav").Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (var w in wavs) { try { WavSegmentEditor.Recover(w); } catch { } }
         if (wavs.Count == 0) return false;
-        MessageBox.Show(this, $"V priečinku Rozpracované sú neukončené diktáty ({wavs.Count}), napríklad po výpadku programu.\n\nVyberte diktát v Rozpracovaných: môžete ho dopočúvať, pokračovať v nahrávaní a potom stlačiť ■ Ukončiť diktát.",
-            "Via.Verba: neukončené diktáty", MessageBoxButton.OK, MessageBoxImage.Information);
+        int n = wavs.Count;
+        void Ask(object? _, EventArgs __)
+        {
+            ContentRendered -= Ask;   // az ked je okno zobrazene (po uvodnom banneri)
+            MessageBox.Show(this, $"V priečinku Rozpracované sú neukončené diktáty ({n}), napríklad po výpadku programu.\n\nVyberte diktát v Rozpracovaných: môžete ho dopočúvať, pokračovať v nahrávaní a potom stlačiť ■ Ukončiť diktát.",
+                "Via.Verba: neukončené diktáty", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        ContentRendered += Ask;
         return true;
     }
 

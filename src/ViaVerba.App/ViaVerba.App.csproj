@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="..\..\assets\ViaVerba-64.png" Link="Assets\ViaVerba-64.png" />
+    <Resource Include="..\..\assets\ViaVerba-256.png" Link="Assets\ViaVerba-256.png" />
     <Resource Include="..\..\assets\ViaVerba.ico" Link="Assets\ViaVerba.ico" />
   </ItemGroup>
 </Project>
