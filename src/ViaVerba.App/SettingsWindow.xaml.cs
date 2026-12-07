@@ -404,7 +404,7 @@ public partial class SettingsWindow : Window
         h.Children.Add(dp);
         Check(h, "Nový diktát má predvolene zapnuté „a do NIS FONS“ (diktujúci to môže pri každom diktáte vypnúť)", Result.FonsSendByDefault, v => Result.FonsSendByDefault = v);
         Check(h, "Kopírovať do FONS aj súbor vlastností (.json)", Result.FonsIncludeJson, v => Result.FonsIncludeJson = v);
-        h.Children.Add(Note("Neoverené: či FONS prijíma WAV 16 kHz (DSS Player bežne ukladá DSS/DS2) a či vyžaduje určitý názov súboru alebo ID autora. Pred nasadením treba overiť so STAPRO na testovacom FONS."));
+        h.Children.Add(Note("FONS preberá WAV, na názve súboru nezáleží. Po prevzatí FONS súbor z priečinka zmaže, preto priečinok NIS FONS Enterprise v strome ukazuje len diktáty, ktoré ešte čakajú na prevzatie. Zmazaním v ňom diktát z FONS stiahnete späť, kým ho FONS neprevezme."));
     }
 
     private void AddPassword(StackPanel host, DeliveryTarget t)
