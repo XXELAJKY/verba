@@ -24,17 +24,16 @@ jobs:
       - name: Testy
         run: dotnet test tests/ViaVerba.Core.Tests -c Release
 
-      - name: Inno Setup 7
+      - name: Inno Setup 7.1.1
         shell: pwsh
         run: |
-          $ok = $false
-          try { choco install innosetup --version 7.1.1 -y --no-progress; $ok = $LASTEXITCODE -eq 0 } catch { }
-          if (-not $ok) {
-            $exe = "$env:RUNNER_TEMP\is7.exe"
-            Invoke-WebRequest "https://files.jrsoftware.org/is/7/innosetup-7.1.1-x64.exe" -OutFile $exe
-            Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/ALLUSERS' -Wait
-          }
-          Get-ChildItem "$env:ProgramFiles\Inno Setup*", "${env:ProgramFiles(x86)}\Inno Setup*" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          $exe = "$env:RUNNER_TEMP\is7.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile $exe
+          Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/ALLUSERS' -Wait
+          $iscc = Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Filter ISCC.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*Inno Setup 7*' } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC (Inno Setup 7) sa nenasiel po instalacii" }
+          "ISCC=$($iscc.FullName)" >> $env:GITHUB_ENV
+          Write-Host "ISCC: $($iscc.FullName)"
 
       - name: Zostavenie (ZIP + instalator)
         shell: pwsh

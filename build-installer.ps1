@@ -20,11 +20,12 @@ Compress-Archive -Path $app -DestinationPath $zip
 Write-Host "ZIP: $zip"
 
 $iscc = @(
+  $env:ISCC,
   "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
   "$env:ProgramFiles\Inno Setup 7 (x64)\ISCC.exe",
   "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
   "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $iscc) { Write-Warning "Inno Setup 7 sa nenasiel. Nainstalujte ho (winget install --id JRSoftware.InnoSetup.7 -e) a spustite znova."; exit 1 }
 & $iscc (Join-Path $root 'installer\ViaVerba.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC skoncil chybou $LASTEXITCODE" }
