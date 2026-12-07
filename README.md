@@ -73,7 +73,7 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **ⓘ Autor**: autori (VIAIMAGIA.COM, Claude, Gemini), podpora vývoja (QR, buymeacoffee.com/viaimagia.com), kontakt, pole „Licencia pre:“ (doplní sa neskôr) a použité knižnice s licenciami. Texty licencií sú v priečinku `licenses` pri programe.
 - Panel nahrávania: ⚑ značka a 🗑 zmazať hneď za prehrávačom; 🎙 Diktafón / 🔈 Reproduktory pri Rýchlosti; ⚙ pri mikrofóne otvorí len nastavenia mikrofónu.
 
-- **Verzia**: je v `Directory.Build.props` (jediné miesto). Zobrazuje sa dole vpravo (kliknutím okno Autor), v titulku okna, v okne Autor a vo vlastnostiach `ViaVerba.exe`; dátum zostavenia sa doplní pri builde. Aktuálne 0.6.2.
+- **Verzia**: je v `Directory.Build.props` (jediné miesto). Zobrazuje sa dole vpravo (kliknutím okno Autor), v titulku okna, v okne Autor a vo vlastnostiach `ViaVerba.exe`; dátum zostavenia sa doplní pri builde. Aktuálne 0.6.4.
 
 
 ## 0.6.3: ikona a inštalátor
