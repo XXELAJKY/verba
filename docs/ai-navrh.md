@@ -2,7 +2,9 @@
 
 Zosúladené s handoffom Via.Scripta (AI 1, AI 2, Dávka): rovnaké kódy služieb (`newton`, `azure`, `whisper`, `wlocal`, kombá `+claude`), len overené služby, anonymizácia predvolene zapnutá, schvaľovanie opráv, kľúče spoločné s Via.Scripta (`%LOCALAPPDATA%\ViaScripta\ai-keys.dat`, DPAPI), adresáre `01_Nahravky_WAV`, `02_Hotove_Prepisy`, `03_Rozpracovane`.
 
-## Režimy diktovania (pás Autor)
+## Režimy diktovania (šípka ▾ pri tlačidle Nový diktát)
+Druh diktátu sa vyberá v rozbaľovacej ponuke tlačidla Nový diktát; tlačidlo ukazuje zvolený druh (● Nový diktát / ● Diktát + AI / ● Diktát → AI, AI fialovo). Kombinácia služieb (napr. Azure + Claude) sa volí v páse Autor.
+
 1. **Klasický** – ako doteraz.
 2. **Nahrať + AI** – po Ukončiť diktát: prepis (zvolené kombo) → anonymizácia → Claude → editor so schválením opráv.
    - **1a Dávka** – viac nahrávok naraz: služba/kombo, režim Hneď / Lacnejšie (Claude Message Batches), súbežnosť, odhad ceny, fronta prepis → anonymizácia → oprava → kontrola.

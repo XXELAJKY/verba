@@ -239,6 +239,19 @@ body.minimode .mplay{display:block}
 .nisbar .nb2{padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nisbar select{font:inherit;padding:2px 4px}
 .nisnext{font-weight:600;color:#2f5d8a}
+
+.nsplit{position:relative;display:inline-flex;margin-right:10px}
+.nsplit .nmain{margin-right:0;border-radius:6px 0 0 6px;min-width:118px}
+.nsplit .narr{margin-right:0;border-radius:0 6px 6px 0;min-width:0;width:30px;padding:0;border-left:1px solid rgba(255,255,255,.35)}
+.nsplit.ai .newd{background:#6b3fa0}
+.nmenu{position:absolute;left:0;top:44px;z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 26px rgba(0,0,0,.18);width:360px;padding:4px;display:flex;flex-direction:column}
+.nmenu[hidden]{display:none}
+.nmenu button{border:0;background:none;text-align:left;padding:8px 10px 8px 28px;border-radius:6px;cursor:pointer;font:inherit;position:relative}
+.nmenu button:hover{background:var(--soft)}
+.nmenu button[aria-checked=true]::before{content:"✓";position:absolute;left:10px;top:8px;color:var(--brand);font-weight:700}
+.nmenu button b{display:block}.nmenu button[data-m=live] b,.nmenu button[data-m=ai] b{color:#6b3fa0}
+.nmenu small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
+.nfoot{border-top:1px solid var(--line);margin-top:4px;padding:6px 10px;font-size:11.5px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -264,10 +277,6 @@ body.minimode .mplay{display:block}
   <div class="tool" role="toolbar" aria-label="Štandardný panel">
     <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor" style="width:250px"><option>prof. MUDr. Autor Test, PhD., MPH</option><option>MUDr. Autor Dva</option><option>doc. MUDr. Autor Tri, CSc.</option></select></label>
     <span class="sep"></span>
-    <label class="tb" style="cursor:default" title="Ako sa diktuje">Režim <span class="seg" role="radiogroup" aria-label="Režim diktovania">
-      <button class="sm" data-m="klas" role="radio" aria-checked="true" title="Nahrávanie ako doteraz">Klasický</button>
-      <button class="sm" data-m="ai" role="radio" title="Po Ukončiť diktát sa nahrávka prepíše a opraví cez AI, otvorí sa editor">Nahrať + AI</button>
-      <button class="sm" data-m="live" role="radio" title="Text sa zobrazuje už počas diktovania, po ukončení oprava cez Claude">Priamo cez AI</button></span></label>
     <label class="tb" style="cursor:default" title="Ponúkajú sa len overené služby a neskryté kombinácie (Nastavenia → AI)">AI <select id="aiCombo"><option value="azure+claude">Azure + Claude</option><option value="wlocal+claude">Whisper v PC + Claude</option></select></label>
     <button class="tb aib" id="bAi" title="Vybraný diktát prepísať a opraviť cez AI">✨ Prepis</button>
     <button class="tb aib" id="bBatch" title="Viac diktátov naraz (dávka)">✨ Dávka</button>
@@ -278,7 +287,13 @@ body.minimode .mplay{display:block}
   <div class="play">
     <div class="r1">
       <div class="tr" role="group" aria-label="Diktovanie a prehrávanie">
-        <button class="newd" id="tNew" title="Nový diktát (Ctrl+Alt+F1)">● Nový diktát</button>
+        <span class="nsplit" id="newSplit"><button class="newd nmain" id="tNew" title="Nový diktát (Ctrl+Alt+F1)"><span id="tNewLbl">● Nový diktát</span></button><button class="newd narr" id="tNewArr" aria-haspopup="menu" aria-expanded="false" title="Druh diktátu">▾</button>
+          <span class="nmenu" id="newMenu" role="menu" hidden>
+            <button role="menuitemradio" data-m="klas" aria-checked="true"><b>● Diktát</b><small>klasický, ako doteraz · nahrávka ide do zvoleného cieľa</small></button>
+            <button role="menuitemradio" data-m="live" aria-checked="false"><b>● Diktát + prepis AI</b><small>text vidíte už počas diktovania (Azure), po ukončení ho opraví Claude a otvorí sa editor</small></button>
+            <button role="menuitemradio" data-m="ai" aria-checked="false"><b>● Diktát, prepis AI po ukončení</b><small>bez živého textu; prepis a oprava sa spustia po Ukončiť diktát</small></button>
+            <span class="nfoot">AI: <b id="nCombo">Azure + Claude</b> · mení sa v páse hore</span>
+          </span></span>
         <button class="pb" id="pStart" title="Na začiatok">⏮</button>
         <button class="pb" id="pPrev" title="Predošlá značka">⏪︎</button>
         <button class="pb" id="pRew" title="Pretočiť späť">◀◀</button>
@@ -703,7 +718,7 @@ $$('.sg').forEach(b=>b.onclick=()=>{target=b.dataset.t;updFin();toast({FONS:'Uko
 function deliver(it){const h=it.h;if(target==='FONS'){const c={...it,f:'FONS',s:'Čaká na FONS',h:h.concat('Odoslané do NIS FONS')};items.unshift(c);it.f='Archív';it.s='Odoslané do FONS';h.push('Odoslané do NIS FONS','Záloha v Archíve');
   setTimeout(()=>{const i=items.indexOf(c);if(i>=0){items.splice(i,1);h.push('Prevzaté NIS FONS');render();toast('NIS FONS prevzal '+c.n+' (súbor z priečinka zmazal).')}},9000);return'FONS'}
  it.f=target;it.s=target==='Prepis'?'Čaká na prepis':'Hotové';h.push(target==='Prepis'?'Odovzdané Na prepis':'Hotové');return target}
-function sessUi(on){$('#pRec').disabled=!on;$('#pStopB').disabled=!on;$('#pStop').disabled=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tFin').disabled=on}
+function sessUi(on){$('#pRec').disabled=!on;$('#pStopB').disabled=!on;$('#pStop').disabled=!on;$('#recModeL').hidden=!on;$('#tNew').disabled=on;$('#tNewArr').disabled=on;$('#tFin').disabled=on}
 function startRec(){if(sess)return;stopPlay();const now=new Date();
  sess={n:'Dict_2026-12-07_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.wav',a:$('#author').value,w:'Diktát',p:$('#prio').value,s:'Rozpracované',d:0,f:'Work',c:'07.12.2026 '+pad(now.getHours())+':'+pad(now.getMinutes()),m:[],cm:$('#cmt').value,h:['Nahrávanie spustené · mikrofón']};
  items.unshift(sess);folder='Work';sel=sess;pos=0;sessUi(true);beginSeg(true);render();toast('Nahrávam. ■ Stop, pretáčanie, prehranie, ● pokračovať. Na konci „Ukončiť diktát“.')}
@@ -907,6 +922,15 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.key==='v'||e.
 function nisStart(){nisParts=nisCollect();nisI=0;nisLast=null;$('#dEd').close();$$('#nisDesk textarea').forEach(t=>t.value='');$('#nisDesk').classList.add('on');$('#nisBar').classList.add('on');nisUpd()}
 $('#nisDone').onclick=()=>{$('#nisDesk').classList.remove('on');$('#nisBar').classList.remove('on');if(edItem){edItem.h.push('Odovzdané do NIS');edItem.s='Odovzdané do NIS'}render();toast('Text odovzdaný do NIS. Zapísané do histórie prepisu.')};
 $('#edNis').onclick=nisStart;
+
+// ---- split tlacidlo Novy diktat (druh diktatu)
+const NLBL={klas:'● Nový diktát',live:'● Diktát + AI',ai:'● Diktát → AI'};
+function setNewMode(m){aiMode=m;$$('#newMenu button').forEach(b=>b.setAttribute('aria-checked',b.dataset.m===m));$('#tNewLbl').textContent=NLBL[m];$('#newSplit').classList.toggle('ai',m!=='klas');
+ $('#tNew').title=m==='klas'?'Nový diktát (Ctrl+Alt+F1)':m==='live'?'Diktát + prepis AI: text počas diktovania, potom Claude (Ctrl+Alt+F1)':'Diktát, prepis AI po ukončení (Ctrl+Alt+F1)'}
+$('#tNewArr').onclick=e=>{e.stopPropagation();const m=$('#newMenu');m.hidden=!m.hidden;$('#tNewArr').setAttribute('aria-expanded',!m.hidden);$('#nCombo').textContent=comboName($('#aiCombo').value)};
+$$('#newMenu button').forEach(b=>b.onclick=e=>{e.stopPropagation();setNewMode(b.dataset.m);$('#newMenu').hidden=true;
+ toast({klas:'Diktát: klasicky, ako doteraz.',live:'Diktát + prepis AI: text uvidíte počas diktovania, po ukončení ho opraví Claude.',ai:'Diktát, prepis AI po ukončení.'}[b.dataset.m])});
+document.addEventListener('click',()=>{$('#newMenu').hidden=true});
 renderKeys();renderDest();updFin();render();
 </script>
 </body>
