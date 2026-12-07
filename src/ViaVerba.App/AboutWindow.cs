@@ -18,7 +18,7 @@ public class AboutWindow : Window
 
     public AboutWindow()
     {
-        Title = "O programe Via.Verba"; Width = 760; Height = 720; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.White; ShowInTaskbar = false;
+        Title = "O programe " + AppVersion.Display; Width = 760; Height = 720; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.White; ShowInTaskbar = false;
         var root = new DockPanel { Margin = new Thickness(16) };
         var close = new Button { Content = "Zavrieť", Style = (Style)FindResource("PrimaryBtn"), HorizontalAlignment = HorizontalAlignment.Right, IsCancel = true, IsDefault = true, Margin = new Thickness(0, 12, 0, 0) };
         close.Click += (_, _) => Close();

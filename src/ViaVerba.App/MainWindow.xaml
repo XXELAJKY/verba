@@ -240,7 +240,7 @@
             <StatusBarItem><TextBlock x:Name="TxtStAuthor" Text="Autor"/></StatusBarItem><Separator/>
             <StatusBarItem><TextBlock x:Name="TxtStMode" Text="Pripravené"/></StatusBarItem><Separator/>
             <StatusBarItem><TextBlock x:Name="TxtStMsg"/></StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right"><TextBlock Text="Via.Verba · neskôr karta Diktovanie vo Via.Scripta"/></StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right"><TextBlock x:Name="TxtVersion" Cursor="Hand" ToolTip="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor" MouseLeftButtonUp="TxtVersion_Click"/></StatusBarItem>
         </StatusBar>
     </Grid>
 </Window>

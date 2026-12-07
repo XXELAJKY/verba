@@ -81,6 +81,8 @@ public partial class MainWindow : Window
 
         _ready = true;
         TxtAuthor.Text = S.DefaultAuthor;
+        TxtVersion.Text = AppVersion.Display;
+        Title = $"Via.Verba {AppVersion.Version}";
         UpdateOutButton();
         BuildTree();
         bool recovered = RecoverUnfinished();
@@ -866,6 +868,8 @@ public partial class MainWindow : Window
     private void MenuDevice_Click(object s, RoutedEventArgs e) => OpenOptions(1);
     private void MenuOptions_Click(object s, RoutedEventArgs e) => OpenOptions(2);
     private void MenuExit_Click(object s, RoutedEventArgs e) => Close();
+    private void TxtVersion_Click(object s, MouseButtonEventArgs e) => MenuAuthor_Click(s, e);
+
     private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     private void MenuAbout_Click(object s, RoutedEventArgs e) => MessageBox.Show(this,
