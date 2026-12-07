@@ -156,6 +156,29 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .sg{border:0;background:none;border-radius:15px;padding:6px 12px;font-weight:600;color:var(--mut);cursor:pointer}
 .sg[aria-checked=true]{background:var(--brand);color:var(--brand-ink)}.sg.fons[aria-checked=true]{background:#2f5d8a}
 .sg,.tr>span{white-space:nowrap}.r1{flex-wrap:wrap;row-gap:8px}.r1 .seek{min-width:320px}
+.newd,.fin{border-radius:6px;height:40px;min-width:118px;padding:0 14px}
+.setb{margin-left:auto;font-weight:600;border:1px solid var(--line);background:var(--panel);padding:5px 12px}
+
+.desk{display:none;position:fixed;inset:0;background:linear-gradient(135deg,#dfe6ec,#c9d3dc);z-index:5}
+.desk .fake{position:absolute;left:40px;top:40px;right:40px;bottom:40px;background:#fff;border:1px solid #b8c4cf;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.12);overflow:hidden}
+.desk .fake .ft{background:#3b5b7a;color:#fff;padding:8px 14px;font-weight:600}
+.desk .fake .fb{padding:18px;color:#6b7c8c;line-height:2}
+.desk .fake .fb i{display:block;height:10px;background:#e8edf2;border-radius:5px;margin:12px 0}
+body.minimode .win{display:none}body.minimode .desk{display:block}
+.mini{display:none;position:fixed;z-index:20;left:calc(50% - 250px);top:24px;width:500px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;user-select:none}
+body.minimode .mini{display:block}
+.mini .mh{display:flex;align-items:center;gap:8px;background:var(--navy,#13263b);color:#e8eef5;padding:6px 10px;cursor:move;font-size:12px}
+.mini .mh .lg2{width:14px;height:14px;border-radius:4px;background:#d94f7c}
+.mini .mh b{font-weight:600}.mini .mh .sp{flex:1}
+.mini .mh button{background:none;border:0;color:#e8eef5;cursor:pointer;font-size:14px;padding:0 4px}
+.mini .mb2{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.mini .pb{width:30px;height:30px}
+.mini .mt{font:600 14px ui-monospace,Consolas,monospace;margin-left:auto;text-align:right}
+.mini .mt small{display:block;font:11px system-ui;color:var(--mut)}
+.mini .fin{height:36px;min-width:110px}
+.mini .meter{width:auto;flex:1;margin:0 10px 8px;height:6px;display:block}
+.mini .mst{font-size:11px;color:var(--mut);padding:0 10px 8px;display:flex;justify-content:space-between}
+.minib{display:none}
 </style>
 </head>
 <body>
@@ -171,9 +194,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
   <div class="apptabs" role="tablist" aria-label="Karty aplikácie">
     <button class="at" role="tab" aria-selected="true">Diktovanie</button>
-    <button class="at" role="tab" data-x="mik">Mikrofón</button>
-    <button class="at" role="tab" data-x="odo">Odoslanie a cloud</button>
-    <button class="at" role="tab" data-x="nas">Nastavenia</button>
     <button class="at" role="tab" data-x="O programe">O programe</button>
     <span class="kb">Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span>
   </div>
@@ -184,7 +204,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <button class="tb" id="tMark">⚑ Značka</button>
     <button class="tb" id="tDel">Zmazať</button>
     <span class="sep"></span>
-    <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor"><option>Autor Test</option><option>Autor Dva</option></select></label>
+    <label class="tb" style="cursor:default">Autor <select id="author" aria-label="Autor" style="width:300px"><option>prof. MUDr. Autor Test, PhD., MPH</option><option>MUDr. Autor Dva</option><option>doc. MUDr. Autor Tri, CSc.</option></select></label>
+    <button class="tb setb" id="bSettings" title="Všetky nastavenia: priečinky, zariadenie, používateľ, odoslanie a cloud, integrácie">⚙ Nastavenia</button>
   </div>
 
   <div class="play">
@@ -202,6 +223,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="pb" id="pStopB" title="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený" disabled>■</button>
         <button class="fin blk" id="pStop" title="Finish dictation: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)" disabled>Ukončiť diktát<small class="to">→ Na prepis</small></button>
         <button class="fin" id="tFin" title="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">Hotové<small class="to">→ Na prepis</small></button>
+        <button class="tb minib" id="bMini" title="Zbaliť do mini prehrávača">⤡ Mini</button>
         <span class="gap"></span>
         <span style="color:var(--mut);font-size:12px">Uložiť do</span>
         <span class="seg" role="radiogroup" aria-label="Uložiť do">
@@ -233,7 +255,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button class="tb" id="fAdd" title="Pridať priečinok">📁</button>
         <button class="tb" id="fRem" title="Odstrániť">－</button>
         <button class="tb" id="fRen" title="Premenovať">✎</button>
-        <button class="tb" id="fSet" title="Nastavenia priečinkov">⚙</button>
       </div>
       <div class="tree" id="folders" role="tree" aria-label="Priečinky"></div>
       <div class="tpath" id="tpath"></div>
@@ -255,7 +276,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="dev">
         <div class="ph" style="margin:-8px -8px 8px">Správca zariadenia</div>
         <div id="devName" style="margin-bottom:6px">RecMic II RM-4110S <span class="pill">ukážka</span></div>
-        <button class="tb" id="dSet">⚙ Nastavenia zariadenia</button>
       </div>
     </div>
   </div>
@@ -276,13 +296,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </div>
 
 <dialog id="dOpt">
-  <div class="dh">Možnosti</div>
+  <div class="dh">Nastavenia</div>
   <div class="db">
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-t="t1" aria-selected="true">Priečinky</button>
       <button class="tab" role="tab" data-t="t2" aria-selected="false">Zariadenie</button>
       <button class="tab" role="tab" data-t="t3" aria-selected="false">Používateľ</button>
       <button class="tab" role="tab" data-t="t4" aria-selected="false">Odoslanie a cloud</button>
+      <button class="tab" role="tab" data-t="t5" aria-selected="false">Integrácie</button>
     </div>
     <div class="tp on" id="t1">
       <div class="warn"><b>Na prepis (Via.Scripta)</b> je priečinok, z ktorého Via.Scripta berie nahrávky na prepis. Cestu preberáme z jej nastavení, aby sa diktát po „Do prepisu“ objavil v Prepise aj v Dávke.</div>
@@ -311,12 +332,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="row"><label>Predvolený autor</label><input type="text" value="Autor Test"></div>
       <div class="row"><label>Formát nahrávky</label><select><option>WAV 16 kHz mono (odporúčané)</option><option>WAV 22 kHz mono</option></select></div>
       <div class="row"><label>Skratky</label><span>Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span></div>
+      <div class="row"><label>Mini prehrávač</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" id="optMini" checked> Pri novom diktáte prepnúť do mini prehrávača (po Ukončiť diktát sa otvorí celé okno)</label></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Mini prehrávač vždy navrchu</label></div>
     </div>
     <div class="tp" id="t4">
       <p style="margin:0 0 8px;color:var(--mut)">Rozbaľte len to, čo používate. Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) nepotrebuje prihlásenie v Via.Verba: stačí cesta k priečinku, ktorý už synchronizuje Windows.</p>
       <div id="dest"></div>
       <div class="row" style="margin-top:12px"><label><input type="checkbox" checked id="encDef"> Šifrovať AES-256 (.venc)</label><label><input type="checkbox" checked> Pribaliť aj XML pre ODMS (JSON s vlastnosťami ide vždy)</label></div>
       <div class="warn">Diktáty sú zdravotné dáta. Pri odoslaní mimo pracovisko odporúčame šifrovanie. Heslo súboru sa neposiela spolu s ním.</div>
+    </div>
+    <div class="tp" id="t5">
+      <h4 style="margin:0 0 8px">NIS STAPRO FONS Enterprise</h4>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Zapnúť integráciu s NIS STAPRO FONS Enterprise</label></div>
+      <div class="row"><label>Výstupný priečinok</label><input type="text" readonly value="C:\Users\Public\Documents\DSSPlayer\Message\FolderA"><button class="btn" onclick="toast('Ukážka: otvorí priečinok.')">Otvoriť</button></div>
+      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox"> Kopírovať do FONS aj súbor vlastností (.json)</label></div>
+      <div class="warn">Pri „Uložiť do: NIS FONS“ ide nahrávka do FONS (FONS ju prevezme a zmaže) a záloha s históriou zostane v Archíve. Cesta je pevná, ak neexistuje, vytvorí sa.</div>
     </div>
   </div>
   <div class="df"><button class="btn" data-close>Zrušiť</button><button class="btn pri" data-close>OK</button></div>
@@ -343,6 +373,22 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="df"><button class="btn" data-close>Zrušiť</button><button class="btn pri" id="doSend">Odoslať</button></div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
+<div class="desk" aria-hidden="true"><div class="fake"><div class="ft">NIS · ukážkové okno inej aplikácie (napr. nemocničný systém, snímky)</div><div class="fb">Diktujúci pracuje v inom programe, Via.Verba je zbalená do mini prehrávača navrchu.<i style="width:70%"></i><i style="width:55%"></i><i style="width:82%"></i><i style="width:40%"></i><i style="width:66%"></i></div></div></div>
+<div class="mini" id="mini" role="dialog" aria-label="Mini prehrávač Via.Verba">
+  <div class="mh" id="miniHead"><span class="lg2"></span><b>Via.Verba</b><span id="miniAuthor">Autor</span><span class="sp"></span><span id="miniState">● Nahrávam</span><button id="miniExpand" title="Rozbaliť celé okno (diktát zostáva otvorený)">⤢</button></div>
+  <div class="mb2">
+    <button class="pb" id="mRew" title="Pretočiť späť">◀◀</button>
+    <button class="pb main" id="mPlay" title="Prehrať / pauza">▶</button>
+    <button class="pb" id="mFf" title="Pretočiť vpred">▶▶</button>
+    <button class="pb rec" id="mRec" title="Nahrávať od pozície">●</button>
+    <button class="pb" id="mStop" title="Stop">■</button>
+    <button class="fin blk" id="mFin" title="Finish dictation">Ukončiť diktát<small class="to">→ Na prepis</small></button>
+    <div class="mt"><span id="miniTime">00:00:00</span><small id="miniLen">dĺžka 00:00:00</small></div>
+  </div>
+  <span class="meter"><i id="miniLv"></i></span>
+  <div class="mst"><span>Tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu</span><span>ťahajte za lištu</span></div>
+</div>
+
 
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -476,8 +522,8 @@ $('#tSend').onclick=()=>send();
 function toPrepis(){if(sess||!needSel())return;if(sel.f==='Prepis'){toast('Diktát už je v priečinku Na prepis.');return}sel.f='Prepis';sel.s='Čaká na prepis';sel.h.push('Odovzdané Na prepis');const n=sel.n;sel=null;folder='Prepis';flashK='Prepis';render();toast('Na prepis: '+n)}
 $('#doSend').onclick=()=>{const v=$('#via').value;if(!v){toast('Nastavte cieľ v Možnosti → Odoslanie a cloud.');return}$('#dSend').close();$('#sSend').textContent='Odosielam: '+v+'…';setTimeout(()=>{$('#sSend').textContent='Ukážka: nič sa neodoslalo ('+v+').';if(sel)sel.h.push('Odoslanie: '+v+' (ukážka)');renderProps()},900)};
 $('#bVs').onclick=()=>toast('Ukážka: cesta načítaná z nastavení Via.Scripta.');
-['fNew','fAdd','fRem','fRen','fSet'].forEach(id=>$('#'+id).onclick=()=>id==='fSet'?$('#dOpt').showModal():toast('Ukážka: správa priečinkov.'));
-$('#dSet').onclick=()=>{$('#dOpt').showModal();tab('t2')};
+['fNew','fAdd','fRem','fRen'].forEach(id=>$('#'+id).onclick=()=>toast('Ukážka: správa priečinkov.'));
+$('#bSettings').onclick=()=>{$('#dOpt').showModal();tab('t1')};
 $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 function tab(id){$$('#dOpt .tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===id));$$('#dOpt .tp').forEach(p=>p.classList.toggle('on',p.id===id))}
 $$('#dOpt .tab').forEach(t=>t.onclick=()=>tab(t.dataset.t));
@@ -503,7 +549,23 @@ $('#model').onchange=e=>{const none=e.target.selectedIndex===4,n=e.target.value.
  $('#devName').innerHTML=(none?'Mikrofón Windows':e.target.value.split(' / ')[0])+' <span class="pill">ukážka</span>';$('#sDev').textContent=$('#hDev').textContent=none?'Mikrofón Windows':e.target.value.split(' / ')[0]};
 $('#bTest').onclick=()=>{let n=0;const t=setInterval(()=>{$('#lv').style.width=(15+Math.random()*70)+'%';if(++n>25){clearInterval(t);$('#lv').style.width='0';$('#testRes').textContent='Funguje';}},90)};
 function hs(t,r){$('#hSt').textContent=t;$('#hSt').style.color=r?'#ff9b94':'#8fd3b0';$('#hDot').className='dot'+(r?' recd':'')}
-$$('.at[data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;if(x==='mik'){$('#dOpt').showModal();tab('t2')}else if(x==='odo'){$('#dOpt').showModal();tab('t4')}else if(x==='nas'){$('#dOpt').showModal();tab('t1')}else toast('Via.Verba · prototyp')});
+$$('.at[data-x]').forEach(b=>b.onclick=()=>toast('Via.Verba · prototyp'));
+
+// ---- mini prehrávač
+let miniIv=null;
+function miniOn(){document.body.classList.add('minimode');$('#miniAuthor').textContent='· '+$('#author').value;clearInterval(miniIv);miniIv=setInterval(syncMini,100);syncMini()}
+function miniOff(){document.body.classList.remove('minimode');clearInterval(miniIv)}
+function syncMini(){if(!sess)return;const t=fmt(rec?recT:pos);$('#miniTime').textContent=t;$('#miniLen').textContent='dĺžka '+fmt(sess.d);$('#miniLv').style.width=$('#lv').style.width;
+ $('#miniState').textContent=rec?'● Nahrávam':(playing?'▶ Prehrávam':'■ Zastavené');$('#miniState').style.color=rec?'#ff9b94':'#8fd3b0';$('#mPlay').textContent=playing?'❚❚':'▶';$('#mRec').disabled=rec}
+[['mRew','pRew'],['mPlay','pPlay'],['mFf','pFf'],['mRec','pRec'],['mStop','pStopB']].forEach(([m,p])=>$('#'+m).onclick=()=>{$('#'+p).click();syncMini()});
+$('#mFin').onclick=()=>$('#pStop').click();
+$('#miniExpand').onclick=()=>{miniOff();$('#bMini').style.display='inline-block';toast('Celé okno. Diktát zostáva otvorený, ⤡ Mini ho znova zbalí.')};
+$('#bMini').onclick=()=>{if(sess)miniOn()};
+(()=>{const m=$('#mini'),h=$('#miniHead');let dx,dy,dr=false;h.onpointerdown=e=>{if(e.target.tagName==='BUTTON')return;dr=true;const r=m.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;h.setPointerCapture(e.pointerId)};
+ h.onpointermove=e=>{if(!dr)return;m.style.left=Math.max(0,e.clientX-dx)+'px';m.style.top=Math.max(0,e.clientY-dy)+'px'};h.onpointerup=()=>dr=false})();
+const _start=startRec;startRec=function(){_start();if(sess&&$('#optMini').checked)miniOn();$('#bMini').style.display=sess?'inline-block':'none'};
+const _stop=stopRec;stopRec=function(){const was=!!sess;_stop();if(was){miniOff();$('#bMini').style.display='none'}};
+$('#tNew').onclick=startRec;$('#pStop').onclick=stopRec;
 renderKeys();renderDest();updFin();render();
 </script>
 </body>
