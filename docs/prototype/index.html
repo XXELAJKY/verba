@@ -806,9 +806,8 @@ function learnFromEdits(){if(!edDirty)return null;const a=edInit.split(/\s+/),b=
 function saveEd(done){const l=learnFromEdits();if(edItem){edItem.f=done?'PH':'PR';edItem.s=done?'Hotový prepis':'Rozpracovaný';edItem.n=done?'Ukazka_Jan.docx':'Ukazka_Jan.rtf';edItem.h.push(done?'Uložené do 02_Hotove_Prepisy':'Uložené do 03_Rozpracovane')}
  $('#dEd').close();folder=done?'PH':'PR';flashK=folder;sel=edItem;render();toast((done?'Hotové: 02_Hotove_Prepisy\\Ukazka_Jan.docx':'Uložené do 03_Rozpracovane')+(l?' · zaznamenaná oprava „'+l+'“ – návrh do slovníka':''))}
 $('#edDraft').onclick=()=>saveEd(false);$('#edDone').onclick=()=>saveEd(true);
-function dl(name,type,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()}
-$('#edRtf').onclick=()=>{const txt=$('#edBody').innerText.replace(/[\\{}]/g,m=>'\\'+m).replace(/[^\x00-\x7f]/g,ch=>'\\u'+ch.charCodeAt(0)+'?').replace(/\n/g,'\\par\n');dl('Ukazka_Jan.rtf','application/rtf','{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}}\\f0\\fs22 '+txt+'}')};
-$('#edDoc').onclick=()=>{dl('Ukazka_Jan.doc','application/msword','<html><meta charset="utf-8"><body style="font-family:Segoe UI">'+$('#edBody').innerHTML.replace(/<\/?mark[^>]*>/g,'')+'</body></html>');toast('V programe sa uloží ako .docx (Word).')};
+$('#edRtf').onclick=()=>toast('Ukážka: v programe sa uloží Ukazka_Jan.rtf (otvorí sa vo Worde aj WordPade).');
+$('#edDoc').onclick=()=>toast('Ukážka: v programe sa uloží Ukazka_Jan.docx (Word).');
 $$('#dEd [data-close]').forEach(b=>b.onclick=()=>$('#dEd').close());
 
 // davka
