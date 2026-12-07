@@ -61,3 +61,5 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **Mini prehrávač**: po Novom diktáte sa okno zbalí do pruhu vždy navrchu (◀◀ ▶ ▶▶ ● ■, Ukončiť diktát, Hotové, Uložiť do, čas, úroveň). „⤢ Celé okno“ v mini prepne do hlavného okna bez ukončenia diktátu; „⤡ Mini prehrávač“ v hlavičke hlavného okna (vždy viditeľné) prepne späť. Mini funguje aj mimo diktátu ako malý prehrávač vybraného diktátu. Ukončiť diktát otvorí celé okno na cieľovom priečinku. Poloha sa pamätá. Vypína sa v Nastaveniach → Používateľ.
 - **⚙ Nastavenia**: jediný vstup do nastavení, vpravo v páse s Autorom.
 - Nový diktát, Ukončiť diktát a Hotové sú obdĺžniky s jemne zaoblenými rohmi; pole Autor je širšie (meno s titulmi).
+
+- **0.5.2**: v mini prehrávači **Ukončiť diktát** uloží diktát do zvoleného cieľa a mini zostane pripravený na ďalší diktát (v lište sa ukáže, kam sa uložil); **Hotové** uloží a prepne do celého okna. V hlavnom okne sa Ukončiť diktát správa ako doteraz.

@@ -75,7 +75,7 @@ public class MiniPlayerWindow : Window
         Round("■", "Stop: diktát zostáva otvorený", () => StopB?.Invoke());
         var fin = _fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Finish dictation (Ctrl+Alt+F3)");
         fin.Margin = new Thickness(8, 0, 0, 0); fin.Click += (_, _) => Finish?.Invoke(); btns.Children.Add(fin);
-        _done = Pill("Hotové", _doneTo, (Brush)FindResource("Rec"), "Hotové: presunie vybraný uložený diktát (počas diktátu neaktívne)");
+        _done = Pill("Hotové", _doneTo, (Brush)FindResource("Rec"), "Hotové: uloží a prepne do celého okna");
         _done.Margin = new Thickness(6, 0, 0, 0); _done.Click += (_, _) => Done?.Invoke(); btns.Children.Add(_done);
         row.Children.Add(btns);
         sp.Children.Add(row);
@@ -111,19 +111,26 @@ public class MiniPlayerWindow : Window
         host.Children.Add(b); return b;
     }
 
+    private string? _note; private DateTime _noteUntil;
+    /// <summary>Kratka sprava v liste (napr. kam sa diktat ulozil).</summary>
+    public void Note(string text) { _note = text; _noteUntil = DateTime.Now.AddSeconds(4); }
+
     public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel,
         bool hasSession, bool canDone, string? selected)
     {
         _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "");
         _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? "■ Zastavené" : "Pripravené";
         _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));
+        if (_note != null && DateTime.Now < _noteUntil && !hasSession) _state.Text = _note;
         _time.Text = Fmt(pos); _len.Text = "dĺžka " + Fmt(len);
         _level.Value = Math.Min(100, level * 120.0);
         _play.Content = playing ? "❚❚" : "▶";
         _rec.IsEnabled = !recording;
         _rec.ToolTip = hasSession ? "Nahrávať od pozície" : "Nový diktát";
         _fin.IsEnabled = hasSession;
-        _done.IsEnabled = canDone;
+        _done.IsEnabled = hasSession || canDone;
+        _done.ToolTip = hasSession ? "Hotové: uloží diktát a prepne do celého okna" : "Hotové: presunie vybraný diktát a prepne do celého okna";
+        _fin.ToolTip = "Ukončiť diktát: uloží diktát, mini zostáva pripravený na ďalší diktát (Ctrl+Alt+F3)";
         _finTo.Text = targetLabel; _doneTo.Text = targetLabel;
         _segFons.Visibility = fonsEnabled ? Visibility.Visible : Visibility.Collapsed;
         foreach (var b in new[] { _segFons, _segPrepis, _segDone })

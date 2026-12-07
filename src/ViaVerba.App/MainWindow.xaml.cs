@@ -198,8 +198,12 @@ public partial class MainWindow : Window
             _mini.Play += () => BtnPlay_Click(this, rs);
             _mini.Rec += () => BtnRec_Click(this, rs);
             _mini.StopB += () => BtnStopB_Click(this, rs);
-            _mini.Finish += () => BtnStop_Click(this, rs);
-            _mini.Done += () => BtnFinished_Click(this, rs);
+            _mini.Finish += () => FinishDictation(openMain: false);
+            _mini.Done += () =>
+            {
+                if (IsRecording) FinishDictation(openMain: true);          // ulozi a prepne na velke okno
+                else { BtnFinished_Click(this, rs); HideMini(); }
+            };
             _mini.Expand += () => HideMini();
             _mini.TargetChanged += t => SetTarget(t);
             _mini.Loaded += (_, _) =>
@@ -597,10 +601,13 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
-    private void BtnStop_Click(object sender, RoutedEventArgs e)
+    private void BtnStop_Click(object sender, RoutedEventArgs e) => FinishDictation(openMain: _mini == null);
+
+    /// <summary>Ukoncit diktat. Z mini prehravaca zostava mini otvoreny (dalsi diktat), z hlavneho okna sa ukaze hlavne okno.</summary>
+    private void FinishDictation(bool openMain)
     {
         if (!IsRecording) { _audio.StopAll(); return; }
-        HideMini();
+        if (openMain) HideMini();
         var it = _recording;
         var dur = _audio.TotalDuration;
         _audio.StopAll();
@@ -624,6 +631,7 @@ public partial class MainWindow : Window
         LoadFolder(target == "fons" ? null : it.FullWavPath);
         Flash(target);
         Msg(target == "fons" ? $"Odoslané do NIS FONS: {it.FileName} (záloha v Archíve)" : $"Uložené do {TitleOf(target)}: {it.FileName}");
+        _mini?.Note(target == "fons" ? "✓ Odoslané do NIS FONS" : $"✓ Uložené: {TitleOf(target)}");
     }
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
