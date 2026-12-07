@@ -8,6 +8,7 @@ using System.Windows.Media;
 using NAudio.Wave;
 using ViaVerba.Hid;
 using ViaVerba.Models;
+using ViaVerba.Odms;
 using ViaVerba.Services;
 
 namespace ViaVerba;
@@ -16,6 +17,7 @@ public partial class SettingsWindow : Window
 {
     public AppSettings Result { get; }
     private readonly Dictionary<string, TextBox> _paths = new();
+    private TextBox? _authorBox;
     private readonly List<Action> _commit = new();
     private ComboBox _cmbModel = null!, _cmbAudio = null!;
     private readonly Dictionary<DictationAction, TextBlock> _bindText = new();
@@ -83,6 +85,31 @@ public partial class SettingsWindow : Window
         PathRow("Archív", "arch", Result.ArchivePath, h);
         PathRow("Kôš", "trash", Result.TrashPath, h);
         Field(h, "Uchovanie hotových (dni)", Result.RetentionDays.ToString(), v => { if (int.TryParse(v, out var n) && n > 0) Result.RetentionDays = n; });
+        h.Children.Add(new TextBlock { Text = "Prechod z ODMS", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        h.Children.Add(Note("Via.Verba vie v ODMS vyhľadať nastavené priečinky a autora a ponúknuť ich na prevzatie. ODMS sa nemení, heslá sa nečítajú a nič sa neprevezme bez vášho potvrdenia."));
+        var odms = new Button { Content = "Zistiť nastavenia ODMS…", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 5, 10, 5) };
+        odms.Click += async (_, _) => await DiscoverOdmsAsync(odms);
+        h.Children.Add(odms);
+    }
+
+    private async System.Threading.Tasks.Task DiscoverOdmsAsync(Button btn)
+    {
+        btn.IsEnabled = false; var old = btn.Content; btn.Content = "Hľadám…";
+        try
+        {
+            var scan = await System.Threading.Tasks.Task.Run(() => OdmsSettingsScanner.Scan(OdmsSettingsScanner.DefaultFileRoots(), new WindowsRegistrySource()));
+            var w = new OdmsAdoptWindow(scan) { Owner = this };
+            if (w.ShowDialog() != true || w.Chosen.Count == 0) return;
+            foreach (var (f, role) in w.Chosen)
+            {
+                if (f.Kind == FindingKind.Author) { if (_authorBox != null) _authorBox.Text = f.Value; continue; }
+                var key = role switch { FolderRole.A => "a", FolderRole.B => "b", FolderRole.Finished => "fin", FolderRole.Archive => "arch", FolderRole.Trash => "trash", FolderRole.Prepis => "prepis", _ => null };
+                if (key != null && _paths.TryGetValue(key, out var tb)) tb.Text = f.Value;
+            }
+            MessageBox.Show(this, "Vybrané nastavenia sú vyplnené. Platia po stlačení Uložiť.", "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) { MessageBox.Show(this, "Zisťovanie zlyhalo: " + ex.Message, "Via.Verba"); }
+        finally { btn.Content = old; btn.IsEnabled = true; }
     }
 
     // ----- Zariadenie -----
@@ -218,7 +245,7 @@ public partial class SettingsWindow : Window
     private void BuildUser()
     {
         var h = PnlUser;
-        Field(h, "Predvolený autor", Result.DefaultAuthor, v => { if (v.Length > 0) Result.DefaultAuthor = v; });
+        _authorBox = Field(h, "Predvolený autor", Result.DefaultAuthor, v => { if (v.Length > 0) Result.DefaultAuthor = v; });
         h.Children.Add(Label("Formát nahrávky"));
         var rate = new ComboBox();
         foreach (var r in new[] { 16000, 22050, 44100 }) rate.Items.Add(new ComboBoxItem { Content = $"WAV {r / 1000.0:0.#} kHz mono" + (r == 16000 ? " (odporúčané pre prepis)" : ""), Tag = r });

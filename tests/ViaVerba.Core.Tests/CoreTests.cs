@@ -226,3 +226,43 @@ public class ExternalConverterTests
         Assert.Contains("nope", ex.Message);
     }
 }
+
+public class OdmsScannerTests
+{
+    private sealed class FakeReg : ViaVerba.Odms.IRegistrySource
+    {
+        public IEnumerable<(string Path, string Name, string Value)> ReadAll() { yield return (@"HKCU\Software\Olympus\X", "BackupFolder", @"C:\\Dictation\\Backup"); }
+    }
+
+    [Fact]
+    public void FindsFoldersSuggestsRolesAndNeverReadsSecrets()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "vv_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d);
+        var fin = Path.Combine(d, "Finished"); Directory.CreateDirectory(fin);
+        File.WriteAllText(Path.Combine(d, "odms.ini"), $"[Folders]\nFinishedFolder={fin}\nSmtpServer=mail.priklad.test\nPassword=tajne123\nAuthorID=Autor Test\nFtpPassword=x\n");
+        File.WriteAllText(Path.Combine(d, "odms.xml"), "<Settings><DictationFolder>D:\\Nahravky</DictationFolder><SmtpPassword>zle</SmtpPassword></Settings>");
+        var r = ViaVerba.Odms.OdmsSettingsScanner.Scan(new[] { d }, new FakeReg());
+        var folder = r.Findings.Single(f => f.Value == fin);
+        Assert.Equal(ViaVerba.Odms.FolderRole.Finished, folder.SuggestedRole);
+        Assert.True(folder.Exists);
+        Assert.Contains(r.Findings, f => f.Kind == ViaVerba.Odms.FindingKind.Email && f.Value == "mail.priklad.test");
+        Assert.Contains(r.Findings, f => f.Kind == ViaVerba.Odms.FindingKind.Author && f.Value == "Autor Test");
+        Assert.Contains(r.Findings, f => f.Value == @"D:\Nahravky");
+        Assert.Contains(r.Findings, f => f.SuggestedRole == ViaVerba.Odms.FolderRole.Archive);   // z registra (BackupFolder)
+        Assert.DoesNotContain(r.Findings, f => f.Value.Contains("tajne") || f.Value == "zle" || f.Value == "x");
+        var report = ViaVerba.Odms.OdmsSettingsScanner.BuildReport(r);
+        Assert.DoesNotContain("mail.priklad.test", report);
+        Assert.DoesNotContain("tajne123", report);
+    }
+
+    [Fact]
+    public void ApplyWritesChosenFoldersAndAuthor()
+    {
+        var s = new AppSettings();
+        var f = new ViaVerba.Odms.OdmsFinding { Kind = ViaVerba.Odms.FindingKind.Folder, Value = @"E:\Hotove" };
+        var a = new ViaVerba.Odms.OdmsFinding { Kind = ViaVerba.Odms.FindingKind.Author, Value = "Autor Dva" };
+        ViaVerba.Odms.OdmsSettingsScanner.Apply(s, new[] { (f, ViaVerba.Odms.FolderRole.Finished), (a, ViaVerba.Odms.FolderRole.None) });
+        Assert.Equal(@"E:\Hotove", s.FinishedPath);
+        Assert.Equal("Autor Dva", s.DefaultAuthor);
+    }
+}

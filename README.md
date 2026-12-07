@@ -21,3 +21,10 @@ Nahrada za ODMS Dictation pre Windows: nahravanie diktatov z USB mikrofonu do WA
 
 ## Anonymizacia
 Repozitar obsahuje len anonymizovany kod a fiktivne data (autor `Autor Test`, adresy `*.priklad.test`). Ziadne realne diktaty, mena pacientov ani prihlasovacie udaje.
+
+
+## Prechod z ODMS: zistenie nastavení
+
+V Možnosti → Priečinky je tlačidlo **Zistiť nastavenia ODMS…**. Prehľadá obvyklé miesta ODMS (AppData, ProgramData, Dokumenty\\ODMS a register Olympus / OM Digital Solutions), nájde priečinky a autora a ponúkne ich na prevzatie. Pri každom nájdenom priečinku si zvolíte rolu (A, B, Hotové, Archív, Kôš, Na prepis). ODMS sa nemení, hodnoty s názvom podobným heslu sa nikdy nečítajú a nič sa neprevezme bez potvrdenia. E-mail a FTP sa len označia, nastavia sa v karte Odoslanie a cloud.
+
+Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS spustite `tools/Zisti-ODMS-nastavenia.ps1` (len na čítanie, meno používateľa sa maskuje) alebo v aplikácii „Uložiť diagnostiku…“ a výsledok pošlite, nájdené miesta potom doplníme.
