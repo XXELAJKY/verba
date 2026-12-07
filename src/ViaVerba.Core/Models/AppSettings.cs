@@ -1,20 +1,73 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using ViaVerba.Hid;
 
 namespace ViaVerba.Models;
 
+public enum DeliveryKind { Email, Ftp, Folder }
+
+/// <summary>Cieľ odoslania. Heslá sa tu NIKDY neukladajú (v aplikácii ich chráni DPAPI). Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) = Folder so synchronizovaným priečinkom.</summary>
+public class DeliveryTarget
+{
+    public string Name { get; set; } = "";
+    public DeliveryKind Kind { get; set; }
+    public bool Enabled { get; set; }
+    // Email
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 587;
+    public bool UseSsl { get; set; } = true;
+    public string User { get; set; } = "";
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    // Ftp: adresa; Folder: cesta
+    public string UrlOrPath { get; set; } = "";
+    public bool IsConfigured => Enabled && Kind switch
+    {
+        DeliveryKind.Email => Host.Length > 0 && From.Length > 0 && To.Length > 0,
+        _ => UrlOrPath.Length > 0
+    };
+}
+
 public class AppSettings
 {
-    public string MainDictationPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Dictation");
-    public string FolderAPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Dictation", "FolderA");
-    public string FolderBPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Dictation", "FolderB");
-    public string FinishedPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Finished");
-    public string ArchivePath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Archiv");
-    public string TrashPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ODMS", "Trash");
+    private static string Docs(params string[] p) => Path.Combine(new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ViaVerba" }.Concat(p).ToArray());
+
+    public string MainDictationPath { get; set; } = Docs("Diktaty");
+    public string FolderAPath { get; set; } = Docs("Diktaty", "A");
+    public string FolderBPath { get; set; } = Docs("Diktaty", "B");
+    public string FinishedPath { get; set; } = Docs("Diktaty", "Hotove");
+    public string ArchivePath { get; set; } = Docs("Diktaty", "Archiv");
+    public string TrashPath { get; set; } = Docs("Diktaty", "Kos");
+
+    /// <summary>Vstup Prepisu: priečinok, z ktorého Via.Scripta berie zvukové záznamy na prepis (preberá sa z jej nastavení).</summary>
+    public string PrepisInputPath { get; set; } = Docs("01_Nahravky_WAV");
+    /// <summary>Nové nahrávky ukladať rovno do vstupu Prepisu.</summary>
+    public bool SaveNewToPrepisInput { get; set; }
+
     public int RetentionDays { get; set; } = 30;
     public int SeekStepSeconds { get; set; } = 3;
-    public string SelectedMicModel { get; set; } = "RM-4110N (Slide)";
+    public string SelectedMicModel { get; set; } = "Olympus/OM System RecMic II (RM-4xxx)";
     public string DefaultAuthor { get; set; } = "Autor Test";
     public int SampleRate { get; set; } = 16000;
+    public int AudioDeviceIndex { get; set; }
     public int Channels { get; set; } = 1;
+
+    public bool EncryptOnSend { get; set; } = true;
+    public bool IncludeXmlManifest { get; set; } = true;
+    public List<DeliveryTarget> DeliveryTargets { get; set; } = DefaultTargets();
+
+    /// <summary>Používateľom naučené mapovania tlačidiel (podľa názvu profilu).</summary>
+    public List<HidButtonProfile> HidProfiles { get; set; } = new();
+
+    public static List<DeliveryTarget> DefaultTargets() => new()
+    {
+        new() { Name = "E-mail", Kind = DeliveryKind.Email },
+        new() { Name = "FTP", Kind = DeliveryKind.Ftp },
+        new() { Name = "OneDrive", Kind = DeliveryKind.Folder },
+        new() { Name = "Google Drive", Kind = DeliveryKind.Folder },
+        new() { Name = "Dropbox", Kind = DeliveryKind.Folder },
+        new() { Name = "Nextcloud", Kind = DeliveryKind.Folder },
+    };
 }

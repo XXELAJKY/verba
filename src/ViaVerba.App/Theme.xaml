@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Navy" Color="#15233B"/>
+    <SolidColorBrush x:Key="Navy2" Color="#22344F"/>
+    <SolidColorBrush x:Key="Brand" Color="#2C7489"/>
+    <SolidColorBrush x:Key="BrandSoft" Color="#E6F0F4"/>
+    <SolidColorBrush x:Key="Bar" Color="#F6F9FB"/>
+    <SolidColorBrush x:Key="Line" Color="#D8E0E6"/>
+    <SolidColorBrush x:Key="Ink" Color="#1D2B36"/>
+    <SolidColorBrush x:Key="Mut" Color="#5F6F7C"/>
+    <SolidColorBrush x:Key="Accent" Color="#E3A82B"/>
+    <SolidColorBrush x:Key="Rec" Color="#C8362F"/>
+    <SolidColorBrush x:Key="Ok" Color="#3D8A73"/>
+
+    <Style TargetType="Window"><Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+
+    <Style x:Key="ToolBtn" TargetType="Button">
+        <Setter Property="Padding" Value="9,4"/><Setter Property="Margin" Value="1"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource BrandSoft}"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Line}"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="PrimaryBtn" TargetType="Button" BasedOn="{StaticResource ToolBtn}">
+        <Setter Property="Background" Value="{StaticResource Brand}"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="14,7"/>
+    </Style>
+
+    <Style x:Key="BigBtn" TargetType="Button">
+        <Setter Property="Width" Value="104"/><Setter Property="Height" Value="48"/><Setter Property="Margin" Value="5,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="{StaticResource Brand}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.9"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="RoundBtn" TargetType="Button">
+        <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="Margin" Value="2,0"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="17">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="PaneHeader" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Mut}"/><Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="10,7"/>
+    </Style>
+</ResourceDictionary>

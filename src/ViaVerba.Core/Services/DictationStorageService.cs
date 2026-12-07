@@ -129,6 +129,7 @@ public class DictationStorageService
         item.AddHistory("Presunute", targetFolderKey);
 
         if (targetFolderKey == "finished") item.Status = "Spracovane";
+        if (targetFolderKey == "prepis") item.Status = "Caka na prepis";
         if (targetFolderKey == "archive") item.Status = "Archivovane";
 
         if (File.Exists(oldJson))

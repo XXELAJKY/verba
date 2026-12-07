@@ -49,6 +49,7 @@ public class SettingsService
         Directory.CreateDirectory(Current.FinishedPath);
         Directory.CreateDirectory(Current.ArchivePath);
         Directory.CreateDirectory(Current.TrashPath);
+        Directory.CreateDirectory(Current.PrepisInputPath);
     }
 
     public string GetFolderPathByKey(string key) => key switch
@@ -58,6 +59,7 @@ public class SettingsService
         "finished" => Current.FinishedPath,
         "archive" => Current.ArchivePath,
         "trash" => Current.TrashPath,
+        "prepis" => Current.PrepisInputPath,
         _ => Current.FolderAPath
     };
 }

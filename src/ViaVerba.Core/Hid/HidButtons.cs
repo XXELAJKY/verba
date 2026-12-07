@@ -1,5 +1,6 @@
 namespace ViaVerba.Hid;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
 public enum DictationAction { None, Record, Stop, Play, Pause, Rewind, FastForward, InsertMode, NewDictation, Index, Send, F1, F2, F3, F4 }
 
 /// <summary>Jedno tlacidlo = bit v HID reporte (index bajtu + maska).</summary>

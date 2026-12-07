@@ -1,0 +1,25 @@
+<Window x:Class="ViaVerba.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Možnosti" Width="700" Height="640" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Zrušiť" IsCancel="True" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource PrimaryBtn}" Content="OK" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+        <TabControl x:Name="Tabs">
+            <TabItem Header="Priečinky">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlFolders" Margin="12"/></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Zariadenie">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlDevice" Margin="12"/></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Používateľ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlUser" Margin="12"/></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Odoslanie a cloud">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlSend" Margin="12"/></ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

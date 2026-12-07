@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using NAudio.Wave;
+using ViaVerba.Hid;
+using ViaVerba.Models;
+using ViaVerba.Services;
+
+namespace ViaVerba;
+
+public partial class SettingsWindow : Window
+{
+    public AppSettings Result { get; }
+    private readonly Dictionary<string, TextBox> _paths = new();
+    private readonly List<Action> _commit = new();
+    private ComboBox _cmbModel = null!, _cmbAudio = null!;
+    private readonly Dictionary<DictationAction, TextBlock> _bindText = new();
+    private readonly HidDeviceListener _learn = new();
+    private HidButtonProfile? _workProfile;
+    private byte[] _prevReport = Array.Empty<byte>();
+    private DictationAction? _learning;
+    private TextBlock _hidStatus = null!;
+
+    public SettingsWindow(AppSettings current, int tab)
+    {
+        Result = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(current)) ?? new AppSettings();
+        InitializeComponent();
+        BuildFolders(); BuildDevice(); BuildUser(); BuildSend();
+        Tabs.SelectedIndex = Math.Clamp(tab, 0, 3);
+        Closed += (_, _) => _learn.Dispose();
+    }
+
+    // ----- pomocne -----
+    private static TextBlock Label(string t) => new() { Text = t, Foreground = new SolidColorBrush(Color.FromRgb(0x5F, 0x6F, 0x7C)), Margin = new Thickness(0, 8, 0, 3) };
+    private static TextBlock Note(string t) => new() { Text = t, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0x5F, 0x6F, 0x7C)), Margin = new Thickness(0, 6, 0, 6), FontSize = 12 };
+
+    private DockPanel PathRow(string label, string key, string value, StackPanel host)
+    {
+        host.Children.Add(Label(label));
+        var dp = new DockPanel();
+        var btn = new Button { Content = "Vybrať…", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), Margin = new Thickness(6, 0, 0, 0) };
+        var tb = new TextBox { Text = value, Padding = new Thickness(5, 4, 5, 4) };
+        btn.Click += (_, _) => { var d = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = tb.Text }; if (d.ShowDialog(this) == true) tb.Text = d.FolderName; };
+        DockPanel.SetDock(btn, Dock.Right);
+        dp.Children.Add(btn); dp.Children.Add(tb);
+        host.Children.Add(dp);
+        _paths[key] = tb;
+        return dp;
+    }
+
+    private TextBox Field(StackPanel host, string label, string value, Action<string> set)
+    {
+        host.Children.Add(Label(label));
+        var tb = new TextBox { Text = value, Padding = new Thickness(5, 4, 5, 4) };
+        host.Children.Add(tb);
+        _commit.Add(() => set(tb.Text.Trim()));
+        return tb;
+    }
+
+    private CheckBox Check(StackPanel host, string text, bool value, Action<bool> set)
+    {
+        var cb = new CheckBox { Content = text, IsChecked = value, Margin = new Thickness(0, 8, 0, 0) };
+        host.Children.Add(cb);
+        _commit.Add(() => set(cb.IsChecked == true));
+        return cb;
+    }
+
+    // ----- Priecinky -----
+    private void BuildFolders()
+    {
+        var h = PnlFolders;
+        h.Children.Add(Note("Na prepis (Via.Scripta) je priečinok, z ktorého Via.Scripta berie zvukové záznamy na prepis. Cestu zadajte rovnakú, akú má Via.Scripta v Nastaveniach ako vstupný priečinok."));
+        PathRow("Na prepis (vstup Prepisu)", "prepis", Result.PrepisInputPath, h);
+        Check(h, "Nové nahrávky ukladať rovno do toho istého priečinka, v ktorom čakajú záznamy na prepis", Result.SaveNewToPrepisInput, v => Result.SaveNewToPrepisInput = v);
+        h.Children.Add(new TextBlock { Text = "Ostatné priečinky", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        PathRow("Priečinok A", "a", Result.FolderAPath, h);
+        PathRow("Priečinok B", "b", Result.FolderBPath, h);
+        PathRow("Hotové", "fin", Result.FinishedPath, h);
+        PathRow("Archív", "arch", Result.ArchivePath, h);
+        PathRow("Kôš", "trash", Result.TrashPath, h);
+        Field(h, "Uchovanie hotových (dni)", Result.RetentionDays.ToString(), v => { if (int.TryParse(v, out var n) && n > 0) Result.RetentionDays = n; });
+    }
+
+    // ----- Zariadenie -----
+    private void BuildDevice()
+    {
+        var h = PnlDevice;
+        h.Children.Add(Label("Mikrofón (profil tlačidiel)"));
+        _cmbModel = new ComboBox();
+        foreach (var p in HidButtonProfile.BuiltIn) _cmbModel.Items.Add(p.Name);
+        _cmbModel.SelectedItem = Result.SelectedMicModel;
+        if (_cmbModel.SelectedIndex < 0) _cmbModel.SelectedIndex = 0;
+        _cmbModel.SelectionChanged += (_, _) => RebuildBindings();
+        h.Children.Add(_cmbModel);
+
+        h.Children.Add(Label("Vstup zvuku (Windows)"));
+        _cmbAudio = new ComboBox();
+        var devs = AudioEngineService.GetInputDevices();
+        foreach (var d in devs) _cmbAudio.Items.Add(d);
+        _cmbAudio.SelectedIndex = Math.Clamp(Result.AudioDeviceIndex, 0, Math.Max(0, devs.Count - 1));
+        h.Children.Add(_cmbAudio);
+
+        var testRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        var btn = new Button { Content = "Otestovať", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line") };
+        var pb = new ProgressBar { Width = 160, Height = 10, Maximum = 100, Margin = new Thickness(10, 0, 10, 0) };
+        var res = new TextBlock { Text = "Neotestované" };
+        btn.Click += (_, _) => RunMicTest(pb, res);
+        testRow.Children.Add(btn); testRow.Children.Add(pb); testRow.Children.Add(res);
+        h.Children.Add(testRow);
+
+        h.Children.Add(new TextBlock { Text = "Tlačidlá mikrofónu", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        h.Children.Add(Note("Výrobné mapovanie nie je overené na reálnom zariadení. Kliknite na „Naučiť“ a potom stlačte tlačidlo na mikrofóne. Zatvorte ODMS, ak beží, lebo drží zariadenie."));
+        _hidStatus = new TextBlock { Margin = new Thickness(0, 0, 0, 6), Foreground = (Brush)FindResource("Mut") };
+        h.Children.Add(_hidStatus);
+        _bindPanel = new StackPanel();
+        h.Children.Add(_bindPanel);
+        RebuildBindings();
+        _commit.Add(() => { Result.SelectedMicModel = (string)_cmbModel.SelectedItem; Result.AudioDeviceIndex = Math.Max(0, _cmbAudio.SelectedIndex); });
+    }
+
+    private StackPanel _bindPanel = null!;
+
+    private HidButtonProfile CurrentProfile()
+    {
+        var name = (string)_cmbModel.SelectedItem;
+        var p = Result.HidProfiles.FirstOrDefault(x => x.Name == name);
+        if (p != null) return p;
+        var b = HidButtonProfile.BuiltIn.First(x => x.Name == name);
+        return new HidButtonProfile { Name = b.Name, VendorId = b.VendorId, ProductIds = b.ProductIds.ToList(), HasButtons = b.HasButtons, Verified = b.Verified, Bindings = b.Bindings.ToList() };
+    }
+
+    private void RebuildBindings()
+    {
+        _learn.Stop(); _learning = null;
+        _bindPanel.Children.Clear(); _bindText.Clear();
+        _workProfile = CurrentProfile();
+        if (!_workProfile.HasButtons) { _hidStatus.Text = "Tento mikrofón nemá ovládacie tlačidlá. Ovláda sa myšou a skratkami Ctrl+Alt+F1 až F5."; return; }
+        var dev = HidDeviceListener.ListDevices(_workProfile.VendorId).FirstOrDefault();
+        _hidStatus.Text = dev == null ? "Zariadenie sa nenašlo. Pripojte mikrofón a otvorte okno znova." : $"Nájdené: {dev.Name}";
+        foreach (var a in Enum.GetValues<DictationAction>().Where(x => x != DictationAction.None))
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var learn = new Button { Content = "Naučiť", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), IsEnabled = dev != null };
+            DockPanel.SetDock(learn, Dock.Right);
+            var txt = new TextBlock { Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 0, 0), FontFamily = new FontFamily("Consolas") };
+            var act = a;
+            learn.Click += (_, _) => StartLearn(act, dev!);
+            row.Children.Add(learn);
+            row.Children.Add(new TextBlock { Text = act.ToString(), Width = 140 });
+            row.Children.Add(txt);
+            _bindText[a] = txt; ShowBinding(a);
+            _bindPanel.Children.Add(row);
+        }
+    }
+
+    private void ShowBinding(DictationAction a)
+    {
+        var b = _workProfile!.Bindings.FirstOrDefault(x => x.Action == a);
+        _bindText[a].Text = b == null ? "nenaučené" : $"bajt {b.ByteIndex} · 0x{b.Mask:X2}";
+    }
+
+    private void StartLearn(DictationAction a, HidDeviceInfo dev)
+    {
+        _learn.Stop();
+        _learning = a; _prevReport = Array.Empty<byte>();
+        _bindText[a].Text = "čakám na stlačenie tlačidla…";
+        _learn.ReportReceived -= OnLearnReport; _learn.ReportReceived += OnLearnReport;
+        _learn.Error -= OnLearnError; _learn.Error += OnLearnError;
+        _learn.Start(dev.Path);
+    }
+
+    private void OnLearnError(string m) => Dispatcher.Invoke(() => _hidStatus.Text = m);
+
+    private void OnLearnReport(byte[] report)
+    {
+        var prev = _prevReport; _prevReport = report;
+        if (_learning is not { } a || _workProfile == null) return;
+        var bits = HidButtonMapper.NewlySetBits(prev, report);
+        if (bits.Count == 0) return;
+        var (idx, mask) = bits[0];
+        Dispatcher.Invoke(() =>
+        {
+            _workProfile.Bindings.RemoveAll(x => x.Action == a || (x.ByteIndex == idx && x.Mask == mask));
+            _workProfile.Bindings.Add(new HidButtonBinding(idx, mask, a));
+            _workProfile.Verified = true;
+            _learning = null; _learn.Stop();
+            foreach (var act in _bindText.Keys.ToList()) ShowBinding(act);
+        });
+    }
+
+    private void RunMicTest(ProgressBar pb, TextBlock res)
+    {
+        try
+        {
+            float peak = 0;
+            var wi = new WaveInEvent { DeviceNumber = Math.Max(0, _cmbAudio.SelectedIndex), WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
+            wi.DataAvailable += (_, e) =>
+            {
+                float m = 0;
+                for (int i = 0; i + 1 < e.BytesRecorded; i += 2) m = Math.Max(m, Math.Abs((short)(e.Buffer[i] | (e.Buffer[i + 1] << 8)) / 32768f));
+                peak = Math.Max(peak, m);
+                Dispatcher.Invoke(() => pb.Value = Math.Min(100, m * 150));
+            };
+            res.Text = "Hovorte…";
+            wi.StartRecording();
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            t.Tick += (_, _) => { t.Stop(); wi.StopRecording(); wi.Dispose(); pb.Value = 0; res.Text = peak > 0.02f ? "Funguje" : "Bez signálu"; };
+            t.Start();
+        }
+        catch (Exception ex) { res.Text = "Chyba: " + ex.Message; }
+    }
+
+    // ----- Pouzivatel -----
+    private void BuildUser()
+    {
+        var h = PnlUser;
+        Field(h, "Predvolený autor", Result.DefaultAuthor, v => { if (v.Length > 0) Result.DefaultAuthor = v; });
+        h.Children.Add(Label("Formát nahrávky"));
+        var rate = new ComboBox();
+        foreach (var r in new[] { 16000, 22050, 44100 }) rate.Items.Add(new ComboBoxItem { Content = $"WAV {r / 1000.0:0.#} kHz mono" + (r == 16000 ? " (odporúčané pre prepis)" : ""), Tag = r });
+        rate.SelectedIndex = Math.Max(0, new[] { 16000, 22050, 44100 }.ToList().IndexOf(Result.SampleRate));
+        h.Children.Add(rate);
+        _commit.Add(() => { if (rate.SelectedItem is ComboBoxItem ci && ci.Tag is int r) Result.SampleRate = r; });
+        Field(h, "Krok pretáčania (s)", Result.SeekStepSeconds.ToString(), v => { if (int.TryParse(v, out var n) && n > 0) Result.SeekStepSeconds = n; });
+        h.Children.Add(Note("Skratky: Ctrl+Alt+F1 nahrať, F2 pauza, F3 stop, F4 značka, F5 odoslať."));
+    }
+
+    // ----- Odoslanie a cloud -----
+    private void BuildSend()
+    {
+        var h = PnlSend;
+        h.Children.Add(Note("Rozbaľte len to, čo používate. Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) nepotrebuje prihlásenie vo Via.Verba: stačí cesta k priečinku, ktorý už synchronizuje Windows. Heslá k e-mailu a FTP chráni Windows (DPAPI) a nie sú v nastaveniach."));
+        foreach (var t in Result.DeliveryTargets)
+        {
+            var body = new StackPanel { Margin = new Thickness(8, 4, 8, 8) };
+            var tt = t;
+            Check(body, "Zapnuté", t.Enabled, v => tt.Enabled = v);
+            switch (t.Kind)
+            {
+                case DeliveryKind.Email:
+                    Field(body, "Server SMTP", t.Host, v => tt.Host = v);
+                    Field(body, "Port", t.Port.ToString(), v => { if (int.TryParse(v, out var n)) tt.Port = n; });
+                    Check(body, "Šifrované spojenie (SSL/TLS)", t.UseSsl, v => tt.UseSsl = v);
+                    Field(body, "Používateľ", t.User, v => tt.User = v);
+                    Field(body, "Od", t.From, v => tt.From = v);
+                    Field(body, "Komu", t.To, v => tt.To = v);
+                    AddPassword(body, t);
+                    break;
+                case DeliveryKind.Ftp:
+                    Field(body, "Adresa FTP (ftp://server/priecinok)", t.UrlOrPath, v => tt.UrlOrPath = v);
+                    Field(body, "Používateľ", t.User, v => tt.User = v);
+                    AddPassword(body, t);
+                    break;
+                default:
+                    var key = "send:" + t.Name;
+                    PathRow("Synchronizovaný priečinok", key, t.UrlOrPath, body);
+                    _commit.Add(() => tt.UrlOrPath = _paths[key].Text.Trim());
+                    break;
+            }
+            h.Children.Add(new Expander { Header = t.Name + (t.IsConfigured ? "  (nastavené)" : "  (nenastavené)"), Content = body, Margin = new Thickness(0, 6, 0, 0) });
+        }
+        Check(h, "Šifrovať AES-256 pred odoslaním (.venc)", Result.EncryptOnSend, v => Result.EncryptOnSend = v);
+        Check(h, "Pribaliť aj XML pre ODMS (JSON s vlastnosťami ide vždy)", Result.IncludeXmlManifest, v => Result.IncludeXmlManifest = v);
+        h.Children.Add(Note("Diktáty sú zdravotné dáta. Pri odoslaní mimo pracovisko odporúčame šifrovanie. Heslo súboru sa neposiela spolu s ním."));
+    }
+
+    private void AddPassword(StackPanel host, DeliveryTarget t)
+    {
+        host.Children.Add(Label("Heslo (nechajte prázdne, ak sa nemení)"));
+        var pb = new PasswordBox { Padding = new Thickness(5, 4, 5, 4) };
+        host.Children.Add(pb);
+        _commit.Add(() => { if (pb.Password.Length > 0) SecretStore.Set("target:" + t.Name, pb.Password); });
+    }
+
+    private void Ok_Click(object sender, RoutedEventArgs e)
+    {
+        Result.PrepisInputPath = _paths["prepis"].Text.Trim();
+        Result.FolderAPath = _paths["a"].Text.Trim(); Result.FolderBPath = _paths["b"].Text.Trim();
+        Result.FinishedPath = _paths["fin"].Text.Trim(); Result.ArchivePath = _paths["arch"].Text.Trim(); Result.TrashPath = _paths["trash"].Text.Trim();
+        foreach (var c in _commit) c();
+        if (_workProfile is { HasButtons: true })
+        {
+            Result.HidProfiles.RemoveAll(p => p.Name == _workProfile.Name);
+            if (_workProfile.Bindings.Count > 0) Result.HidProfiles.Add(_workProfile);
+        }
+        DialogResult = true;
+    }
+}

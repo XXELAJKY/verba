@@ -149,3 +149,21 @@ public class ImportDeliveryTests
         Assert.Contains(reloaded.History, h => h.Event == "Presunute");
     }
 }
+
+public class SettingsTests
+{
+    [Fact]
+    public void SettingsRoundTripKeepsHidProfilesAndTargets()
+    {
+        var s = new AppSettings();
+        s.HidProfiles.Add(new ViaVerba.Hid.HidButtonProfile { Name = "t", VendorId = 1, Bindings = { new ViaVerba.Hid.HidButtonBinding(2, 0x04, ViaVerba.Hid.DictationAction.Stop) } });
+        s.DeliveryTargets[2].UrlOrPath = @"C:\x"; s.DeliveryTargets[2].Enabled = true;
+        var json = System.Text.Json.JsonSerializer.Serialize(s);
+        Assert.Contains("\"Stop\"", json);
+        var back = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json)!;
+        Assert.Equal(ViaVerba.Hid.DictationAction.Stop, back.HidProfiles[0].Bindings[0].Action);
+        Assert.True(back.DeliveryTargets[2].IsConfigured);
+        Assert.False(back.DeliveryTargets[0].IsConfigured);
+        Assert.DoesNotContain("assword", json);
+    }
+}
