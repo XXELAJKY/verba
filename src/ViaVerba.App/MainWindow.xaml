@@ -209,7 +209,11 @@
                 <StackPanel DockPanel.Dock="Top" Background="{StaticResource Bar}"><TextBlock Style="{StaticResource PaneHeader}" Text="VLASTNOSTI"/></StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="10" >
                     <TextBlock Text="SPRÁVCA ZARIADENIA" Style="{StaticResource PaneHeader}" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="TxtDeviceName" Text="Mikrofón"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="⚙" FontSize="14" Padding="7,2"
+                                ToolTip="Nastavenia mikrofónu: výber zariadenia, test, učenie tlačidiel" Click="MicSettings_Click"/>
+                        <TextBlock x:Name="TxtDeviceName" Text="Mikrofón" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,6">
                     <StackPanel>

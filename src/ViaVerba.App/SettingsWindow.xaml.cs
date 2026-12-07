@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
         ["folderA"] = "a", ["folderB"] = "b", ["prepis"] = "prepis", ["finished"] = "fin", ["archive"] = "arch", ["trash"] = "trash"
     };
 
-    public SettingsWindow(AppSettings current, int tab, string? focusFolder = null)
+    public SettingsWindow(AppSettings current, int tab, string? focusFolder = null, bool micOnly = false)
     {
         Result = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(current)) ?? new AppSettings();
         Result.Migrate();
@@ -41,6 +41,12 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         BuildFolders(); BuildDevice(); BuildUser(); BuildSend(); BuildIntegrations();
         Tabs.SelectedIndex = Math.Clamp(tab, 0, 4);
+        if (micOnly)
+        {
+            Title = "Nastavenia mikrofónu";
+            for (int i = 0; i < Tabs.Items.Count; i++) if (Tabs.Items[i] is TabItem ti && i != 1) ti.Visibility = Visibility.Collapsed;
+            Tabs.SelectedIndex = 1;
+        }
         Closed += (_, _) => _learn.Dispose();
     }
 

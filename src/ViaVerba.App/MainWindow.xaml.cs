@@ -822,9 +822,11 @@ public partial class MainWindow : Window
         if (errs.Count > 0) MessageBox.Show(this, string.Join("\n", errs), "Import", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void OpenOptions(int tab, string? folderKey = null)
+    private void MicSettings_Click(object s, RoutedEventArgs e) => OpenOptions(1, null, micOnly: true);
+
+    private void OpenOptions(int tab, string? folderKey = null, bool micOnly = false)
     {
-        var dlg = new SettingsWindow(S, tab, folderKey) { Owner = this };
+        var dlg = new SettingsWindow(S, tab, folderKey, micOnly) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settingsService.Save(dlg.Result);
         TxtAuthor.Text = S.DefaultAuthor;
