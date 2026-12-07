@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Via.Verba – klikateľný prototyp</title>
+<meta name="claude:search" content="Klikateľný prototyp desktopovej aplikácie na nahrávanie lekárskych diktátov cez USB mikrofón. Nahrávanie s ukazovateľom hlasitosti, zoznam diktátov, nastavenie mikrofónu a tlačidiel, import DSS/DS2, šifrovanie a odoslanie e-mailom alebo FTP. Svetlý a tmavý vzhľad v štýle Via, všetky dáta sú ukážkové.">
+<style>
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#14212b;--mut:#5d6b77;--line:#dde3e8;--brand:#0e6e7e;--brand-ink:#fff;--accent:#e0a526;--rec:#c8362f;--ok:#2e8b57;--soft:#e6f1f3}
+@media (prefers-color-scheme:dark){:root{--bg:#10181e;--panel:#18232b;--ink:#e8eef2;--mut:#93a3af;--line:#2a3944;--brand:#2fa5b8;--brand-ink:#06151a;--accent:#e8b84a;--rec:#ef5b52;--ok:#4fbf82;--soft:#1d3138}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font:inherit;color:inherit}
+.app{max-width:1100px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{font-weight:700;font-size:17px;letter-spacing:.2px}.logo b{color:var(--brand)}
+.tag{margin-left:auto;font-size:12px;color:var(--mut)}
+.tabs{display:flex;gap:2px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{padding:11px 14px;border:0;background:none;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+main{padding:18px;flex:1}
+.page{display:none}.page.on{display:block}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+h2{font-size:15px;margin:0 0 12px}h3{font-size:13px;margin:16px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.timer{font:600 44px/1 ui-monospace,Consolas,monospace;text-align:center;margin:6px 0 10px}
+.meter{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;margin:6px 0 14px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--accent) 75%,var(--rec));transition:width .08s}
+.ctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--brand)}.btn:focus-visible,.tab:focus-visible,tr:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+.btn.rec{background:var(--rec);color:#fff;border-color:var(--rec);font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.state{text-align:center;font-weight:600;margin-bottom:4px;color:var(--mut)}.state.live{color:var(--rec)}
+.marks{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;min-height:26px}
+.chip{background:var(--soft);border-radius:12px;padding:2px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}tbody tr.sel{background:var(--soft);box-shadow:inset 3px 0 var(--brand)}
+.pill{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--soft)}
+.pill.urg{background:var(--accent);color:#1a1a1a;font-weight:600}.pill.ok{color:var(--ok)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.row label{min-width:130px;color:var(--mut)}
+select,input[type=text],input[type=password]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0;flex:1}
+.folders{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.folders .btn[aria-pressed=true]{background:var(--soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.key{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.key.learn{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.key code{font-size:12px;color:var(--mut)}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+.warn{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);padding:8px 12px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mut)}
+.drop.over{border-color:var(--brand);background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+.toast.on{opacity:1}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:20px;width:min(460px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sw{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">Via<b>.</b>Verba</div>
+    <span class="tag">Prototyp · ukážkové dáta · nič sa neukladá</span>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="Karty">
+    <button class="tab" role="tab" data-p="dikt" aria-selected="true">Diktovanie</button>
+    <button class="tab" role="tab" data-p="zoz" aria-selected="false">Diktáty</button>
+    <button class="tab" role="tab" data-p="imp" aria-selected="false">Import</button>
+    <button class="tab" role="tab" data-p="mik" aria-selected="false">Mikrofón</button>
+    <button class="tab" role="tab" data-p="odo" aria-selected="false">Odoslanie</button>
+    <button class="tab" role="tab" data-p="nas" aria-selected="false">Nastavenia</button>
+  </nav>
+  <main>
+
+  <section class="page on" id="p-dikt">
+    <div class="grid">
+      <div class="card">
+        <h2>Nahrávanie</h2>
+        <div class="state" id="st">Pripravené</div>
+        <div class="timer" id="tm">00:00:00</div>
+        <div class="meter" aria-label="Úroveň hlasitosti"><i id="lv"></i></div>
+        <div class="ctl">
+          <button class="btn rec" id="bRec">● Nahrať</button>
+          <button class="btn" id="bPause" disabled>❚❚ Pauza</button>
+          <button class="btn" id="bStop" disabled>■ Stop</button>
+          <button class="btn" id="bMark" disabled>⚑ Značka</button>
+        </div>
+        <div class="marks" id="marks" aria-live="polite"></div>
+        <div class="row" style="margin-top:14px"><label>Typ záznamu</label><select id="rtype"><option>Diktát</option><option>Poznámka</option><option>Správa</option></select></div>
+        <div class="row"><label>Priorita</label><select id="prio"><option>Normálna</option><option>Statim (!)</option></select></div>
+        <p class="note">Nahrá sa WAV 16 kHz mono do vstupného priečinka. Tlačidlá mikrofónu aj skratky Ctrl+Alt+F1–F5 robia to isté ako tlačidlá tu.</p>
+      </div>
+      <div class="card">
+        <h2>Zariadenie</h2>
+        <div class="row"><label>Vstup</label><span id="devName">RecMic II RM-4110S (ukážka)</span></div>
+        <div class="row"><label>Tlačidlá</label><span class="pill ok" id="devKeys">pripojené, mapovanie neoverené</span></div>
+        <h3>Posledné nahrávky</h3>
+        <table><tbody id="recent"></tbody></table>
+        <p class="note">Po zastavení nahrávka ide do priečinka A a Via.Scripta ju hneď uvidí v Prepise.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="p-zoz">
+    <div class="card">
+      <div class="folders" id="folders" role="group" aria-label="Priečinky"></div>
+      <table>
+        <thead><tr><th>Súbor</th><th>Autor</th><th>Priorita</th><th>Stav</th><th>Dĺžka</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <div class="ctl" style="justify-content:flex-start;margin-top:14px">
+        <button class="btn" id="bPlay">▶ Prehrať</button>
+        <button class="btn" id="bSend">✉ Odoslať…</button>
+        <button class="btn" id="bFin">✓ Hotové</button>
+        <button class="btn" id="bDel">Do koša</button>
+      </div>
+      <div class="row" style="margin-top:12px"><label>Rýchlosť prehrávania</label><input type="range" id="speed" min="0.5" max="2" step="0.1" value="1" aria-label="Rýchlosť"><span id="speedv">1,0×</span></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-imp">
+    <div class="card">
+      <h2>Import zo súboru</h2>
+      <div class="drop" id="drop">Pustite sem súbory WAV, DSS alebo DS2<br><br><button class="btn" id="bPick">Vybrať súbory…</button><input type="file" id="file" multiple hidden></div>
+      <div class="warn">DSS a DS2 sú uzavreté formáty Olympus. Prevod potrebuje kodek z ODMS alebo DSS Player na tomto PC. Bez neho aplikácia súbor rozpozná, ale nepreloží, a ponúkne export na WAV.</div>
+      <table><thead><tr><th>Súbor</th><th>Formát</th><th>Výsledok</th></tr></thead><tbody id="impList"></tbody></table>
+    </div>
+  </section>
+
+  <section class="page" id="p-mik">
+    <div class="grid">
+      <div class="card">
+        <h2>Mikrofón</h2>
+        <div class="row"><label>Model</label>
+          <select id="model">
+            <option>Olympus/OM System RM-4110S / RM-4110N</option>
+            <option>Olympus/OM System RM-4010P / RM-4015P</option>
+            <option>Olympus RM-4100S</option>
+            <option>Philips SpeechMike</option>
+            <option>Iný mikrofón Windows (bez tlačidiel)</option>
+          </select></div>
+        <div class="row"><label>Vstup Windows</label><select><option>Predvolené zariadenie</option><option>Mikrofón USB (ukážka)</option><option>Náhlavná súprava (ukážka)</option></select></div>
+        <div class="row"><label>Citlivosť</label><input type="range" min="0" max="100" value="60" aria-label="Citlivosť"></div>
+        <div class="row"><label>Test</label><button class="btn" id="bTest">Otestovať</button><span id="testRes" class="pill">Neotestované</span></div>
+        <div class="meter"><i id="lv2"></i></div>
+      </div>
+      <div class="card">
+        <h2>Tlačidlá</h2>
+        <div class="warn" id="keysWarn">Výrobné mapovanie nie je overené na reálnom zariadení. Stlačte „Naučiť“ a potom tlačidlo na mikrofóne.</div>
+        <div class="keys" id="keys"></div>
+        <p class="note">V prototype sa stlačenie simuluje kliknutím na „Simulovať stlačenie“. Skutočná aplikácia číta HID report a ukladá bajt a masku bitu.</p>
+        <div class="ctl" style="justify-content:flex-start;margin-top:10px"><button class="btn" id="bSim" disabled>Simulovať stlačenie</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="p-odo">
+    <div class="grid">
+      <div class="card">
+        <h2>E-mail</h2>
+        <div class="row"><label>Server SMTP</label><input type="text" value="smtp.priklad.test"></div>
+        <div class="row"><label>Port</label><input type="text" value="587"></div>
+        <div class="row"><label>Od</label><input type="text" value="autor@priklad.test"></div>
+        <div class="row"><label>Komu</label><input type="text" value="pisarka@priklad.test"></div>
+        <div class="row"><label>Heslo</label><input type="password" value="••••••••" aria-label="Heslo"></div>
+        <p class="note">Heslá sa v aplikácii ukladajú chránené cez Windows DPAPI, nie do súboru nastavení.</p>
+      </div>
+      <div class="card">
+        <h2>FTP a šifrovanie</h2>
+        <div class="row"><label>Adresa FTP</label><input type="text" value="ftp://ftp.priklad.test/diktaty"></div>
+        <div class="row"><label>Používateľ</label><input type="text" value="autor"></div>
+        <h3>Šifrovanie</h3>
+        <div class="row sw"><input type="checkbox" id="enc" checked><label for="enc" style="min-width:0;color:var(--ink)">Šifrovať AES-256 pred odoslaním (.venc)</label></div>
+        <div class="warn">Šifrovanie je vlastné a nie je zameniteľné s ODMS. Príjemca potrebuje Via.Verba alebo Via.Scripta a heslo.</div>
+        <div class="row sw"><input type="checkbox" id="mf" checked><label for="mf" style="min-width:0;color:var(--ink)">Pribaliť XML s metadátami</label></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="p-nas">
+    <div class="card">
+      <h2>Priečinky a archív</h2>
+      <div class="row"><label>Priečinok A</label><input type="text" value="C:\Diktaty\A"></div>
+      <div class="row"><label>Priečinok B</label><input type="text" value="C:\Diktaty\B"></div>
+      <div class="row"><label>Hotové</label><input type="text" value="C:\Diktaty\Hotove"></div>
+      <div class="row"><label>Archív</label><input type="text" value="C:\Diktaty\Archiv"></div>
+      <div class="row"><label>Uchovanie (dni)</label><input type="text" value="30"></div>
+      <div class="row"><label>Predvolený autor</label><input type="text" value="Autor Test"></div>
+    </div>
+  </section>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <h2>Odoslať diktát</h2>
+  <p id="dlgText"></p>
+  <div class="row"><label>Spôsob</label><select id="via"><option>E-mail</option><option>FTP</option></select></div>
+  <div class="row sw"><input type="checkbox" id="dEnc" checked><label for="dEnc" style="min-width:0">Zašifrovať AES-256</label></div>
+  <div class="row"><label>Heslo súboru</label><input type="password" value="ukazka" aria-label="Heslo súboru"></div>
+  <div class="ctl" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="dNo">Zrušiť</button><button class="btn pri" id="dYes">Odoslať</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+const pad=n=>String(n).padStart(2,'0'),fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(Math.floor(s%60));
+
+// karty
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));$$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+t.dataset.p))});
+
+// údaje
+let items=[
+ {n:'Dict_2026-12-07_0815_A.wav',a:'Autor Test',p:'Statim (!)',s:'Nové',d:184,f:'A'},
+ {n:'Dict_2026-12-07_0842_A.wav',a:'Autor Test',p:'Normálna',s:'Nové',d:96,f:'A'},
+ {n:'Dict_2026-12-06_1530_B.wav',a:'Autor Test',p:'Normálna',s:'Nové',d:240,f:'B'},
+ {n:'Dict_2026-12-05_1002_A.wav',a:'Autor Test',p:'Normálna',s:'Spracované',d:131,f:'Hotové'},
+ {n:'Dict_2026-11-02_0900_A.wav',a:'Autor Test',p:'Normálna',s:'Archivované',d:75,f:'Archív'}];
+let folder='A',sel=null;
+const FOLDERS=['A','B','Hotové','Archív','Kôš'];
+function renderFolders(){const c=$('#folders');c.innerHTML='';FOLDERS.forEach(f=>{const b=document.createElement('button');b.className='btn';b.setAttribute('aria-pressed',f===folder);b.textContent=f+' ('+items.filter(i=>i.f===f).length+')';b.onclick=()=>{folder=f;sel=null;renderList();renderFolders()};c.appendChild(b)})}
+function renderList(){const tb=$('#list');tb.innerHTML='';items.filter(i=>i.f===folder).forEach(i=>{const tr=document.createElement('tr');tr.tabIndex=0;if(i===sel)tr.className='sel';
+ tr.innerHTML=`<td>${i.n}</td><td>${i.a}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td>${i.s}</td><td>${fmt(i.d)}</td>`;
+ const pick=()=>{sel=i;renderList()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
+ if(!tb.children.length)tb.innerHTML='<tr><td colspan="5" style="color:var(--mut)">Priečinok je prázdny.</td></tr>';renderRecent()}
+function renderRecent(){const r=$('#recent');r.innerHTML='';items.filter(i=>i.f==='A').slice(0,4).forEach(i=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${i.n}</td><td>${fmt(i.d)}</td>`;r.appendChild(tr)})}
+function need(){if(!sel){toast('Najprv vyberte diktát v zozname.');return false}return true}
+$('#bPlay').onclick=()=>need()&&toast('Prehrávam '+sel.n+' rýchlosťou '+$('#speed').value.replace('.',',')+'×');
+$('#bFin').onclick=()=>{if(!need())return;sel.f='Hotové';sel.s='Spracované';sel=null;renderFolders();renderList();toast('Presunuté do Hotových.')};
+$('#bDel').onclick=()=>{if(!need())return;sel.f='Kôš';sel=null;renderFolders();renderList();toast('Presunuté do koša.')};
+$('#speed').oninput=e=>$('#speedv').textContent=e.target.value.replace('.',',')+'×';
+$('#bSend').onclick=()=>{if(!need())return;$('#dlgText').textContent=sel.n;$('#dlg').showModal()};
+$('#dNo').onclick=()=>$('#dlg').close();
+$('#dYes').onclick=()=>{$('#dlg').close();toast('Odoslanie je len ukážka, nič sa neodoslalo.')};
+
+// nahrávanie
+let st='idle',t0=0,acc=0,iv=null,marks=[];
+function setState(s){st=s;const lab={idle:'Pripravené',rec:'Nahrávam…',pause:'Pozastavené'}[s];const e=$('#st');e.textContent=lab;e.className='state'+(s==='rec'?' live':'');
+ $('#bRec').disabled=s==='rec';$('#bPause').disabled=s!=='rec';$('#bStop').disabled=s==='idle';$('#bMark').disabled=s!=='rec'}
+function cur(){return acc+(st==='rec'?(Date.now()-t0)/1000:0)}
+function tick(){$('#tm').textContent=fmt(cur());$('#lv').style.width=(st==='rec'?20+Math.random()*60:0)+'%'}
+function rec(){if(st==='rec')return;if(st==='idle'){acc=0;marks=[];drawMarks()}t0=Date.now();setState('rec');clearInterval(iv);iv=setInterval(tick,90)}
+function pause(){if(st!=='rec')return;acc=cur();setState('pause');tick()}
+function stop(){if(st==='idle')return;const d=Math.round(cur());clearInterval(iv);setState('idle');
+ const n='Dict_2026-12-07_'+pad(new Date().getHours())+pad(new Date().getMinutes())+'_A.wav';
+ items.unshift({n,a:'Autor Test',p:$('#prio').value,s:'Nové',d,f:'A'});acc=0;tick();$('#tm').textContent='00:00:00';renderFolders();renderList();toast('Uložené: '+n)}
+function mark(){if(st!=='rec')return;marks.push(Math.round(cur()));drawMarks()}
+function drawMarks(){$('#marks').innerHTML=marks.map(m=>`<span class="chip">⚑ ${fmt(m)}</span>`).join('')}
+$('#bRec').onclick=rec;$('#bPause').onclick=pause;$('#bStop').onclick=stop;$('#bMark').onclick=mark;
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&/^F[1-5]$/.test(e.key)){e.preventDefault();({F1:rec,F2:pause,F3:stop,F4:mark,F5:()=>toast('Odoslanie: vyberte diktát v zozname.')})[e.key]()}});
+
+// import
+const DET=b=>{if(b.length>=12&&String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WAVE')return'WAV';
+ if(b[0]===2&&b[1]===100&&b[2]===115&&b[3]===115)return'DSS';if(b[0]===3&&b[1]===100&&b[2]===115&&b[3]===50)return'DS2';return'Neznámy'};
+async function handle(files){for(const f of files){const b=new Uint8Array(await f.slice(0,12).arrayBuffer());const k=DET(b);
+ const tr=document.createElement('tr');const res=k==='WAV'?'Skopírované do priečinka A':(k==='DSS'||k==='DS2')?'Chýba kodek ODMS: exportujte na WAV':'Nerozpoznaný formát';
+ tr.innerHTML=`<td></td><td>${k}</td><td></td>`;tr.children[0].textContent=f.name;tr.children[2].textContent=res;$('#impList').appendChild(tr)}}
+$('#bPick').onclick=()=>$('#file').click();$('#file').onchange=e=>handle(e.target.files);
+const dp=$('#drop');['dragenter','dragover'].forEach(v=>dp.addEventListener(v,e=>{e.preventDefault();dp.classList.add('over')}));
+['dragleave','drop'].forEach(v=>dp.addEventListener(v,e=>{e.preventDefault();dp.classList.remove('over')}));dp.addEventListener('drop',e=>handle(e.dataTransfer.files));
+
+// mikrofón
+const ACTS=['Nahrať','Stop','Prehrať','Pauza','Pretočiť späť','Pretočiť vpred','Vložiť/prepísať','Značka','Odoslať','F1','F2','F3','F4'];
+const map={};let learning=null;
+function renderKeys(){const k=$('#keys');k.innerHTML='';ACTS.forEach(a=>{const d=document.createElement('div');d.className='key'+(learning===a?' learn':'');
+ d.innerHTML=`<span>${a}<br><code>${map[a]||'nenaučené'}</code></span>`;const b=document.createElement('button');b.className='btn';b.textContent=learning===a?'Čakám…':'Naučiť';b.onclick=()=>{learning=a;$('#bSim').disabled=false;renderKeys()};d.appendChild(b);k.appendChild(d)})}
+$('#bSim').onclick=()=>{if(!learning)return;const byte=1+Math.floor(Math.random()*3),bit=1<<Math.floor(Math.random()*8);map[learning]='bajt '+byte+' · 0x'+bit.toString(16).toUpperCase().padStart(2,'0');toast('Naučené: '+learning);learning=null;$('#bSim').disabled=true;
+ if(Object.keys(map).length>=ACTS.length){$('#keysWarn').style.display='none';$('#devKeys').textContent='pripojené, naučené'}renderKeys()};
+$('#model').onchange=e=>{const none=e.target.selectedIndex===4;$('#keys').style.opacity=none?.4:1;$('#bSim').style.display=none?'none':'';
+ $('#keysWarn').textContent=none?'Tento mikrofón nemá ovládacie tlačidlá. Ovláda sa myšou a skratkami Ctrl+Alt+F1–F5.':'Výrobné mapovanie nie je overené na reálnom zariadení. Stlačte „Naučiť“ a potom tlačidlo na mikrofóne.';
+ $('#devName').textContent=e.target.value.split('/').pop().trim()+' (ukážka)'};
+$('#bTest').onclick=()=>{const m=$('#lv2');let n=0;const t=setInterval(()=>{m.style.width=(15+Math.random()*70)+'%';if(++n>25){clearInterval(t);m.style.width='0';$('#testRes').textContent='Funguje';$('#testRes').className='pill ok'}},90)};
+renderFolders();renderList();renderKeys();setState('idle');
+</script>
+</body>
+</html>

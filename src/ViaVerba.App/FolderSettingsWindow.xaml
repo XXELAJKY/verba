@@ -1,0 +1,63 @@
+<Window x:Class="ViaVerba.FolderSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Via.Verba - Nastavenie ODMS priecinkov"
+        Height="470" Width="620" WindowStartupLocation="CenterOwner"
+        Background="#F3F6F9" ResizeMode="NoResize">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="46"/>
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" Background="#0F2A44" Padding="14,0">
+            <TextBlock Text="ODMS Priecinky a archivacia" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </Border>
+        <ScrollViewer Grid.Row="1" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Autodetekcia ODMS" Padding="10,4" Click="DiscoverOdms_Click"/>
+                    <TextBlock x:Name="TxtDiscoveryInfo" Text="Mozete nacitat priecinky ODMS." VerticalAlignment="Center" Foreground="#64748B"/>
+                </DockPanel>
+                <ListBox x:Name="LstDiscovered" Height="65" Margin="0,0,0,8" Visibility="Collapsed" MouseDoubleClick="LstDiscovered_MouseDoubleClick"/>
+
+                <TextBlock Text="Dictation Folder A:"/>
+                <DockPanel Margin="0,2,0,6">
+                    <Button DockPanel.Dock="Right" Content="..." Width="32" Margin="4,0,0,0" Click="BrowseFolderA_Click"/>
+                    <TextBox x:Name="TxtFolderA" Padding="4,3"/>
+                </DockPanel>
+
+                <TextBlock Text="Dictation Folder B:"/>
+                <DockPanel Margin="0,2,0,6">
+                    <Button DockPanel.Dock="Right" Content="..." Width="32" Margin="4,0,0,0" Click="BrowseFolderB_Click"/>
+                    <TextBox x:Name="TxtFolderB" Padding="4,3"/>
+                </DockPanel>
+
+                <TextBlock Text="Finished:"/>
+                <DockPanel Margin="0,2,0,6">
+                    <Button DockPanel.Dock="Right" Content="..." Width="32" Margin="4,0,0,0" Click="BrowseFinished_Click"/>
+                    <TextBox x:Name="TxtFinished" Padding="4,3"/>
+                </DockPanel>
+
+                <TextBlock Text="Archiv:"/>
+                <DockPanel Margin="0,2,0,6">
+                    <Button DockPanel.Dock="Right" Content="..." Width="32" Margin="4,0,0,0" Click="BrowseArchive_Click"/>
+                    <TextBox x:Name="TxtArchive" Padding="4,3"/>
+                </DockPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <TextBlock Text="Archivovat po (dni):" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtRetention" Width="55" Padding="4,2"/>
+                    <TextBlock Text="Krok REW/FW (s):" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                    <TextBox x:Name="TxtSeekStep" Width="45" Padding="4,2"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#DCE3EC" BorderThickness="0,1,0,0" Padding="14,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Zrusit" Padding="12,4" Margin="0,0,8,0" Click="Cancel_Click"/>
+                <Button Content="Ulozit" Padding="14,4" Background="#0E6B7A" Foreground="White" BorderThickness="0" Click="Save_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
