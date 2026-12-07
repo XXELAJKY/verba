@@ -43,8 +43,41 @@ public class AppSettings
 
     /// <summary>Vstup Prepisu: priečinok, z ktorého Via.Scripta berie zvukové záznamy na prepis (preberá sa z jej nastavení).</summary>
     public string PrepisInputPath { get; set; } = Docs("01_Nahravky_WAV");
-    /// <summary>Nové nahrávky ukladať rovno do vstupu Prepisu.</summary>
+    /// <summary>Stare nastavenie (verzia 0.1): nahradene SaveNewTo. Pri nacitani sa prevedie.</summary>
     public bool SaveNewToPrepisInput { get; set; }
+    /// <summary>Kam sa ulozi diktat po Ukoncit diktat: folderA, folderB alebo prepis.</summary>
+    public string SaveNewTo { get; set; } = "folderA";
+    /// <summary>Kam presunie diktat tlacidlo Hotove: Hotove, alebo rovno Na prepis (Via.Scripta).</summary>
+    public FinishTarget FinishTarget { get; set; } = FinishTarget.Finished;
+    public List<FolderPolicy> FolderPolicies { get; set; } = FolderPolicy.Defaults();
+
+    /// <summary>Nastavenia priecinka; chybajuce doplni z predvolenych.</summary>
+    public FolderPolicy Policy(string key)
+    {
+        var p = FolderPolicies.FirstOrDefault(x => x.Key == key);
+        if (p != null) return p;
+        p = FolderPolicy.Defaults().FirstOrDefault(x => x.Key == key) ?? new FolderPolicy { Key = key, DisplayName = key };
+        FolderPolicies.Add(p);
+        return p;
+    }
+
+    public string PathOf(string key) => key switch
+    {
+        "folderA" => FolderAPath, "folderB" => FolderBPath, "finished" => FinishedPath,
+        "archive" => ArchivePath, "trash" => TrashPath, "prepis" => PrepisInputPath,
+        "work" => Path.Combine(MainDictationPath, "Rozpracovane"), _ => FolderAPath
+    };
+
+    public static readonly string[] FolderKeys = { "folderA", "folderB", "prepis", "finished", "archive", "trash" };
+
+    /// <summary>Prevedie nastavenia zo starsej verzie.</summary>
+    public void Migrate()
+    {
+        if (SaveNewToPrepisInput) { SaveNewTo = "prepis"; SaveNewToPrepisInput = false; }
+        if (SaveNewTo is not ("folderA" or "folderB" or "prepis")) SaveNewTo = "folderA";
+        foreach (var k in FolderKeys) Policy(k);
+        if (RetentionDays > 0 && RetentionDays != 30) Policy("finished").ArchiveAfterDays = RetentionDays;
+    }
 
     public int RetentionDays { get; set; } = 30;
     public int SeekStepSeconds { get; set; } = 3;

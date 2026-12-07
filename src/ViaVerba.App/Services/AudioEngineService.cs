@@ -19,6 +19,7 @@ public class AudioEngineService : IDisposable
     private int _deviceIndex;
     private long _recStartBytes, _mainTotalBytes;
     private RecordMode _segMode;
+    private long _sinceFlush;
     private WaveOutEvent? _waveOut;
     private AudioFileReader? _audioReader;
     private float _playbackSpeed = 1.0f;
@@ -80,6 +81,19 @@ public class AudioEngineService : IDisposable
         catch { _sessionPath = null; throw; }
     }
 
+    /// <summary>Otvori existujuci rozpracovany diktat (napr. po pade programu) ako pozastavenu relaciu.</summary>
+    public void OpenSession(string wavPath, int deviceIndex)
+    {
+        StopAll();
+        WavSegmentEditor.Recover(wavPath);
+        using (var r = new WaveFileReader(wavPath)) _fmt = r.WaveFormat;
+        _sessionPath = wavPath; _deviceIndex = deviceIndex;
+        _audioReader = new AudioFileReader(wavPath);
+        _audioReader.CurrentTime = _audioReader.TotalTime;
+        Mode = EngineMode.PausedRecording;
+        StateChanged?.Invoke();
+    }
+
     /// <summary>Nahrava od aktualnej pozicie (podla RecMode: prepisat, vlozit, pripojit na koniec).</summary>
     public void RecordHere()
     {
@@ -93,7 +107,9 @@ public class AudioEngineService : IDisposable
         _recStartBytes = _segMode == RecordMode.Append ? total : Math.Min(pos, total);
 
         _recTemp = _sessionPath + ".rec";
+        WavSegmentEditor.WriteSegInfo(_sessionPath, _recStartBytes, _segMode);
         _tempWriter = new WaveFileWriter(_recTemp, _fmt);
+        _sinceFlush = 0;
         _waveIn = new WaveInEvent
         {
             DeviceNumber = Math.Max(0, Math.Min(_deviceIndex, Math.Max(0, WaveInEvent.DeviceCount - 1))),
@@ -102,7 +118,13 @@ public class AudioEngineService : IDisposable
         };
         _waveIn.DataAvailable += (_, e) =>
         {
-            lock (_lock) { _tempWriter?.Write(e.Buffer, 0, e.BytesRecorded); }
+            lock (_lock)
+            {
+                if (_tempWriter == null) return;
+                _tempWriter.Write(e.Buffer, 0, e.BytesRecorded);
+                _sinceFlush += e.BytesRecorded;
+                if (_sinceFlush >= _fmt!.AverageBytesPerSecond) { _tempWriter.Flush(); _sinceFlush = 0; }   // hlavicka WAV aktualna aj pri pade
+            }
             float max = 0f;
             for (int i = 0; i + 1 < e.BytesRecorded; i += 2)
             {
@@ -135,6 +157,7 @@ public class AudioEngineService : IDisposable
         if (_sessionPath == null || _recTemp == null) return;
         WavSegmentEditor.Merge(_sessionPath, _recTemp, _recStartBytes, _segMode);
         try { File.Delete(_recTemp); } catch { }
+        try { File.Delete(_sessionPath + ".seg"); } catch { }
         _recTemp = null;
         _audioReader = new AudioFileReader(_sessionPath);
         _audioReader.CurrentTime = Bytes(_recStartBytes + recLen) > _audioReader.TotalTime ? _audioReader.TotalTime : Bytes(_recStartBytes + recLen);

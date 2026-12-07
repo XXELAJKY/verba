@@ -27,7 +27,7 @@ public class SettingsService
             if (File.Exists(_settingsFilePath))
             {
                 var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_settingsFilePath));
-                if (loaded != null) return loaded;
+                if (loaded != null) { loaded.Migrate(); return loaded; }
             }
         }
         catch { }
@@ -50,16 +50,8 @@ public class SettingsService
         Directory.CreateDirectory(Current.ArchivePath);
         Directory.CreateDirectory(Current.TrashPath);
         Directory.CreateDirectory(Current.PrepisInputPath);
+        Directory.CreateDirectory(Current.PathOf("work"));
     }
 
-    public string GetFolderPathByKey(string key) => key switch
-    {
-        "folderA" => Current.FolderAPath,
-        "folderB" => Current.FolderBPath,
-        "finished" => Current.FinishedPath,
-        "archive" => Current.ArchivePath,
-        "trash" => Current.TrashPath,
-        "prepis" => Current.PrepisInputPath,
-        _ => Current.FolderAPath
-    };
+    public string GetFolderPathByKey(string key) => Current.PathOf(key);
 }

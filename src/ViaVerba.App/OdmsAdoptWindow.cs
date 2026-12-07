@@ -18,7 +18,16 @@ public class OdmsAdoptWindow : Window
     };
 
     private readonly OdmsScanResult _scan;
-    private readonly List<(OdmsFinding F, CheckBox Use, ComboBox? Role)> _rows = new();
+    private readonly List<(OdmsFinding F, CheckBox Use, ComboBox? Role, TextBox? Path)> _rows = new();
+    private readonly CheckBox _newFolders;
+
+    /// <summary>Navrh noveho priecinka Via.Verba s rovnakym nazvom, ako mal priecinok v ODMS (aby oba programy nepracovali s tymi istymi subormi).</summary>
+    private static string NewFolderFor(OdmsFinding f)
+    {
+        var name = System.IO.Path.GetFileName(f.Value.TrimEnd('\\', '/'));
+        if (string.IsNullOrWhiteSpace(name)) name = "Priecinok";
+        return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ViaVerba", "Diktaty", name);
+    }
 
     public List<(OdmsFinding, FolderRole)> Chosen { get; } = new();
 
@@ -40,9 +49,15 @@ public class OdmsAdoptWindow : Window
         {
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
             Text = $"Prehľadaných súborov: {scan.FilesScanned}, hodnôt v registri: {scan.RegistryValuesScanned}. ODMS sa nemení a heslá sa nečítajú. " +
-                   "Priečinky a autora môžete prevziať. E-mail a FTP sa nastavujú v karte Odoslanie a cloud (heslá si vždy zadáte sami)."
+                   "Nič nie je predvolene vybrané: zaškrtnite, čo chcete prevziať, zvoľte rolu a skontrolujte cestu. E-mail a FTP sa nastavujú v karte Odoslanie a cloud."
         };
         DockPanel.SetDock(head, Dock.Top); root.Children.Add(head);
+        _newFolders = new CheckBox
+        {
+            IsChecked = true, Margin = new Thickness(0, 0, 0, 8),
+            Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Vytvoriť nové priečinky Via.Verba s rovnakými názvami (odporúčané). Ak to vypnete, Via.Verba bude pracovať priamo v priečinkoch ODMS a oba programy by presúvali tie isté súbory." }
+        };
+        DockPanel.SetDock(_newFolders, Dock.Top); root.Children.Add(_newFolders);
 
         var list = new StackPanel();
         foreach (var n in scan.Notes) list.Children.Add(new TextBlock { Text = n, Foreground = Brushes.DimGray, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap });
@@ -55,11 +70,24 @@ public class OdmsAdoptWindow : Window
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             bool adoptable = f.Kind is FindingKind.Folder or FindingKind.Author;
-            var use = new CheckBox { IsEnabled = adoptable, IsChecked = adoptable && (f.Kind == FindingKind.Author || f.SuggestedRole != FolderRole.None) && (f.Kind != FindingKind.Folder || f.Exists), Margin = new Thickness(0, 2, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+            var use = new CheckBox { IsEnabled = adoptable, IsChecked = false, Margin = new Thickness(0, 2, 8, 0), VerticalAlignment = VerticalAlignment.Top };
             var text = new StackPanel();
             var kind = f.Kind switch { FindingKind.Folder => "Priečinok", FindingKind.Author => "Autor", FindingKind.Email => "E-mail (len informácia)", FindingKind.Ftp => "FTP (len informácia)", _ => "Iné" };
             text.Children.Add(new TextBlock { Text = f.Kind is FindingKind.Email or FindingKind.Ftp ? $"{kind}: nájdené, nastavte v Odoslaní" : $"{kind}: {f.Value}", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
             text.Children.Add(new TextBlock { Text = $"{f.Key} · {(f.Kind == FindingKind.Folder ? (f.Exists ? "existuje" : "neexistuje na tomto PC") : "")} · {System.IO.Path.GetFileName(f.Source)}", Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap });
+            TextBox? path = null;
+            if (f.Kind == FindingKind.Folder)
+            {
+                var dp = new DockPanel { Margin = new Thickness(0, 4, 8, 0) };
+                var pick = new Button { Content = "Vybrať…", Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(4, 0, 0, 0) };
+                path = new TextBox { Text = NewFolderFor(f), Padding = new Thickness(3, 2, 3, 2), ToolTip = "Cesta, ktorú bude používať Via.Verba" };
+                var tb = path;
+                pick.Click += (_, _) => { var d = new Microsoft.Win32.OpenFolderDialog(); if (d.ShowDialog(this) == true) tb.Text = d.FolderName; };
+                DockPanel.SetDock(pick, Dock.Right); dp.Children.Add(pick); dp.Children.Add(path);
+                dp.SetBinding(UIElement.IsEnabledProperty, new System.Windows.Data.Binding("IsChecked") { Source = use });
+                text.Children.Add(new TextBlock { Text = "Cesta vo Via.Verba:", FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+                text.Children.Add(dp);
+            }
             Grid.SetColumn(use, 0); Grid.SetColumn(text, 1);
             g.Children.Add(use); g.Children.Add(text);
             ComboBox? cmb = null;
@@ -71,10 +99,14 @@ public class OdmsAdoptWindow : Window
                 Grid.SetColumn(cmb, 2); g.Children.Add(cmb);
             }
             row.Child = g; list.Children.Add(row);
-            _rows.Add((f, use, cmb));
+            _rows.Add((f, use, cmb, path));
         }
         root.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = root;
+        _newFolders.Click += (_, _) =>
+        {
+            foreach (var r in _rows) if (r.Path != null) r.Path.Text = _newFolders.IsChecked == true ? NewFolderFor(r.F) : r.F.Value;
+        };
 
         save.Click += (_, _) =>
         {
@@ -83,13 +115,15 @@ public class OdmsAdoptWindow : Window
         };
         ok.Click += (_, _) =>
         {
-            foreach (var (f, use, cmb) in _rows)
+            foreach (var (f, use, cmb, path) in _rows)
             {
                 if (use.IsChecked != true) continue;
                 var role = cmb == null ? FolderRole.None : Roles[Math.Max(0, cmb.SelectedIndex)].Role;
                 if (f.Kind == FindingKind.Folder && role == FolderRole.None) continue;
-                Chosen.Add((f, role));
+                var chosen = path == null ? f : new OdmsFinding { Kind = f.Kind, Key = f.Key, Source = f.Source, SuggestedRole = role, Value = path.Text.Trim(), Exists = System.IO.Directory.Exists(path.Text.Trim()) };
+                Chosen.Add((chosen, role));
             }
+            if (Chosen.Count == 0) { MessageBox.Show(this, "Nič nie je vybrané. Zaškrtnite riadok a pri priečinku zvoľte rolu.", "Via.Verba"); return; }
             DialogResult = true;
         };
     }

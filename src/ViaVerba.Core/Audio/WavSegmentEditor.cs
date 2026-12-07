@@ -26,6 +26,37 @@ public static class WavSegmentEditor
         return recLen;
     }
 
+    /// <summary>Zapise, odkial a ako sa prave nahrava (kvoli obnove po pade).</summary>
+    public static void WriteSegInfo(string mainPath, long startBytes, RecordMode mode) =>
+        File.WriteAllText(mainPath + ".seg", $"{startBytes};{mode}");
+
+    /// <summary>Po pade programu: zluci nedokonceny usek (.rec) do diktatu podla .seg. Vrati true, ak sa nieco obnovilo.</summary>
+    public static bool Recover(string mainPath)
+    {
+        var rec = mainPath + ".rec"; var seg = mainPath + ".seg";
+        bool done = false;
+        if (File.Exists(rec))
+        {
+            long start = long.MaxValue; var mode = RecordMode.Append;
+            try
+            {
+                var parts = File.ReadAllText(seg).Split(';');
+                start = long.Parse(parts[0]); mode = Enum.Parse<RecordMode>(parts[1]);
+            }
+            catch { }
+            try
+            {
+                long len; using (var r = new WaveFileReader(rec)) len = r.Length;
+                if (len > 0) { Merge(mainPath, rec, start == long.MaxValue ? 0 : start, start == long.MaxValue ? RecordMode.Append : mode); done = true; }
+            }
+            catch { }
+            try { File.Delete(rec); } catch { }
+        }
+        try { File.Delete(seg); } catch { }
+        try { File.Delete(mainPath + ".new"); } catch { }
+        return done;
+    }
+
     private static void Copy(WaveFileReader r, long from, long count, WaveFileWriter w)
     {
         r.Position = from; var buf = new byte[65536];

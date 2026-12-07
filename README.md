@@ -28,3 +28,14 @@ Repozitar obsahuje len anonymizovany kod a fiktivne data (autor `Autor Test`, ad
 V Možnosti → Priečinky je tlačidlo **Zistiť nastavenia ODMS…**. Prehľadá obvyklé miesta ODMS (AppData, ProgramData, Dokumenty\\ODMS a register Olympus / OM Digital Solutions), nájde priečinky a autora a ponúkne ich na prevzatie. Pri každom nájdenom priečinku si zvolíte rolu (A, B, Hotové, Archív, Kôš, Na prepis). ODMS sa nemení, hodnoty s názvom podobným heslu sa nikdy nečítajú a nič sa neprevezme bez potvrdenia. E-mail a FTP sa len označia, nastavia sa v karte Odoslanie a cloud.
 
 Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS spustite `tools/Zisti-ODMS-nastavenia.ps1` (len na čítanie, meno používateľa sa maskuje) alebo v aplikácii „Uložiť diagnostiku…“ a výsledok pošlite, nájdené miesta potom doplníme.
+
+
+## Postup diktovania a priečinky (0.2)
+
+- **Strom vľavo**: Rozpracované (len počas diktovania alebo po výpadku), Priečinok A a B s podpriečinkami, Na prepis · Via.Scripta, Hotové, Archív, Kôš. Pravý klik: Otvoriť v Prieskumníkovi, Nový podpriečinok, Nastavenia priečinka, Vysypať kôš. Diktáty sa dajú presúvať myšou.
+- **Nový diktát** nahráva do Rozpracovaných. Pauza, pretáčanie, prehranie a pokračovanie (Prepísať, Vložiť, Pripojiť). **■ Ukončiť diktát** presunie diktát do priečinka „Po ukončení uložiť do“ (A, B alebo Na prepis), prepne naň strom a diktát vyberie.
+- **Hotové**: v Možnosti → Priečinky sa dá nastaviť, či tlačidlo presúva do Hotových, alebo rovno Na prepis. Oba priečinky zostávajú samostatné.
+- **Archivácia a mazanie pre každý priečinok**: automatická archivácia po N dňoch, mazanie do koša alebo natrvalo (s potvrdením), automatické vysypanie koša po N dňoch (predvolene nikdy). Nespracované diktáty (Nové, Rozpracované, Čaká na prepis) sa automaticky nikdy nearchivujú ani nemažú. Z koša sa diktát obnoví do pôvodného (aj pod)priečinka.
+- **Výpadok programu**: nahrávaný úsek sa každú sekundu zapisuje na disk. Po spustení sa neukončený diktát obnoví v Rozpracovaných.
+- **Prevzatie z ODMS**: nič nie je predvolene vybrané, odporúča sa vytvoriť nové priečinky s rovnakými názvami. Pred vyplnením sa ukáže súhrn zmien a kontrola (dve roly v jednom priečinku, priečinok používaný aj ODMS).
+- **Tlačidlo STOP na mikrofóne** pozastaví nahrávanie ako v ODMS. Diktát sa ukončí tlačidlom ■ Ukončiť diktát alebo Ctrl+Alt+F3.

@@ -28,7 +28,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                <TextBlock DockPanel.Dock="Right" Text="Ctrl+Alt+F1 nahrať · F2 pauza · F3 stop · F4 značka" Foreground="#9FB0C3" FontSize="11.5" HorizontalAlignment="Right"/>
+                <TextBlock DockPanel.Dock="Right" Text="Ctrl+Alt+F1 nahrať · F2 pauza · F3 ukončiť diktát · F4 značka · F5 odoslať" Foreground="#9FB0C3" FontSize="11.5" HorizontalAlignment="Right"/>
             </DockPanel>
         </Border>
 
@@ -62,10 +62,11 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="BtnNewBig" Style="{StaticResource BigBtn}" Click="BtnNew_Click" Content="● Nový diktát"/>
-                    <Button Style="{StaticResource BigBtn}" Background="{StaticResource Ok}" Click="BtnFinished_Click" Content="✓ Hotové"/>
+                    <Button x:Name="BtnFinishedBig" Style="{StaticResource BigBtn}" Background="{StaticResource Ok}" Click="BtnFinished_Click" Content="✓ Hotové"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ToolBtn}" Content="Zmazať" Click="BtnDelete_Click"/>
+                    <Button x:Name="BtnRestore" Style="{StaticResource ToolBtn}" Content="↶ Obnoviť z koša" Click="BtnRestore_Click" Visibility="Collapsed"/>
                     <Button Style="{StaticResource ToolBtn}" Content="Obnoviť" Click="BtnRefresh_Click"/>
                     <Button Style="{StaticResource ToolBtn}" Content="⚑ Značka" Click="BtnMarker_Click"/>
                     <Button Style="{StaticResource ToolBtn}" Content="→ Do prepisu" Click="BtnToPrepis_Click"/>
@@ -105,8 +106,12 @@
                     <ComboBox x:Name="CmbPriority" Width="110" SelectionChanged="CmbPriority_SelectionChanged">
                         <ComboBoxItem Content="Normálna"/><ComboBoxItem Content="Statim (!)"/>
                     </ComboBox>
+                    <TextBlock Text="Po ukončení uložiť do" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
+                    <ComboBox x:Name="CmbSaveTo" Width="170" SelectionChanged="CmbSaveTo_SelectionChanged">
+                        <ComboBoxItem Content="Priečinok A" Tag="folderA"/><ComboBoxItem Content="Priečinok B" Tag="folderB"/><ComboBoxItem Content="Na prepis · Via.Scripta" Tag="prepis"/>
+                    </ComboBox>
                     <TextBlock Text="Komentár" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
-                    <TextBox x:Name="TxtComment" Width="230" Padding="4,3" LostFocus="TxtComment_LostFocus"/>
+                    <TextBox x:Name="TxtComment" Width="180" Padding="4,3" LostFocus="TxtComment_LostFocus"/>
                     <TextBlock Text="Rýchlosť" Foreground="{StaticResource Mut}" Margin="14,0,6,0"/>
                     <ComboBox x:Name="CmbSpeed" Width="70" SelectedIndex="1" SelectionChanged="CmbSpeed_SelectionChanged">
                         <ComboBoxItem Content="0,7×" Tag="0.7"/><ComboBoxItem Content="1,0×" Tag="1.0"/><ComboBoxItem Content="1,3×" Tag="1.3"/>
@@ -118,13 +123,62 @@
             </StackPanel>
         </Border>
 
-        <!-- Telo: zoznam | vlastnosti | priecinky vpravo -->
+        <!-- Telo: strom priecinkov | zoznam | vlastnosti -->
         <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/><ColumnDefinition Width="230"/><ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="250"/><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/>
             </Grid.ColumnDefinitions>
 
-            <DockPanel Grid.Column="0" Background="White">
+            <DockPanel Grid.Column="0" Background="{StaticResource Bar}">
+                <Border DockPanel.Dock="Right" Width="1" Background="{StaticResource Line}"/>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Text="DIKTÁTY  ·  priečinky"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,6,4">
+                    <Button Style="{StaticResource ToolBtn}" Content="＋" ToolTip="Nový podpriečinok" Click="TreeNewSub_Click"/>
+                    <Button Style="{StaticResource ToolBtn}" Content="📂" ToolTip="Otvoriť v Prieskumníkovi" Click="TreeOpen_Click"/>
+                    <Button Style="{StaticResource ToolBtn}" Content="⚙" ToolTip="Nastavenia priečinka" Click="TreeSettings_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="TxtTreePath" DockPanel.Dock="Bottom" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource Mut}" TextWrapping="Wrap" Margin="10,4,10,8"/>
+                <TreeView x:Name="TvFolders" Background="Transparent" BorderThickness="0" Padding="4,0" AllowDrop="True"
+                          SelectedItemChanged="TvFolders_SelectedItemChanged" PreviewMouseRightButtonDown="TvFolders_PreviewMouseRightButtonDown" Drop="TvFolders_Drop" DragOver="TvFolders_DragOver">
+                    <TreeView.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Otvoriť v Prieskumníkovi" Click="TreeOpen_Click"/>
+                            <MenuItem Header="Nový podpriečinok…" Click="TreeNewSub_Click"/>
+                            <MenuItem Header="Nastavenia priečinka…" Click="TreeSettings_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Vysypať kôš…" Click="TreeEmptyTrash_Click"/>
+                        </ContextMenu>
+                    </TreeView.ContextMenu>
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                            <Setter Property="Visibility" Value="{Binding Visibility}"/>
+                            <Setter Property="Padding" Value="2,3"/>
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                            <Border x:Name="Bd" CornerRadius="6" Padding="4,2" Background="Transparent">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Icon}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding Title}" FontWeight="{Binding Weight}" Foreground="{Binding TitleBrush}"/>
+                                    <Border Background="{StaticResource BrandSoft}" CornerRadius="9" MinWidth="22" Height="18" Margin="8,0,0,0" Padding="5,0">
+                                        <TextBlock Text="{Binding Count}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Brand}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <HierarchicalDataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Highlight}" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#FFF3B0"/>
+                                </DataTrigger>
+                            </HierarchicalDataTemplate.Triggers>
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </DockPanel>
+
+            <DockPanel Grid.Column="1" Background="White">
                 <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8,6">
                     <DockPanel>
                         <TextBlock x:Name="TxtCurrentFolder" DockPanel.Dock="Right" Foreground="{StaticResource Brand}" FontWeight="SemiBold" Margin="8,0,0,0"/>
@@ -134,7 +188,20 @@
                 </Border>
                 <DataGrid x:Name="DgList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}" BorderThickness="0" Background="White" RowHeaderWidth="0"
-                          SelectionChanged="DgList_SelectionChanged" MouseDoubleClick="DgList_MouseDoubleClick" CanUserAddRows="False">
+                          SelectionChanged="DgList_SelectionChanged" MouseDoubleClick="DgList_MouseDoubleClick" CanUserAddRows="False"
+                          PreviewMouseLeftButtonDown="DgList_PreviewMouseLeftButtonDown" PreviewMouseMove="DgList_PreviewMouseMove">
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Prehrať" Click="BtnPlay_Click"/>
+                            <MenuItem Header="✓ Hotové" Click="BtnFinished_Click"/>
+                            <MenuItem Header="→ Do prepisu" Click="BtnToPrepis_Click"/>
+                            <MenuItem Header="⇪ Odoslať…" Click="BtnSend_Click"/>
+                            <MenuItem Header="↶ Obnoviť z koša" Click="BtnRestore_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Otvoriť umiestnenie" Click="ItemOpenLocation_Click"/>
+                            <MenuItem Header="Zmazať" Click="BtnDelete_Click"/>
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Súbor" Binding="{Binding FileName}" FontFamily="Consolas" FontWeight="SemiBold" Width="210"/>
                         <DataGridTextColumn Header="Autor" Binding="{Binding Author}" Width="110"/>
@@ -147,9 +214,14 @@
                 </DataGrid>
             </DockPanel>
 
-            <DockPanel Grid.Column="1" Background="White">
+            <DockPanel Grid.Column="2" Background="White">
                 <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource Line}"/>
                 <StackPanel DockPanel.Dock="Top" Background="{StaticResource Bar}"><TextBlock Style="{StaticResource PaneHeader}" Text="VLASTNOSTI"/></StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="10" >
+                    <TextBlock Text="SPRÁVCA ZARIADENIA" Style="{StaticResource PaneHeader}" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="TxtDeviceName" Text="Mikrofón"/>
+                    <Button Style="{StaticResource ToolBtn}" HorizontalAlignment="Left" Content="⚙ Nastavenia zariadenia" Click="MenuDevice_Click"/>
+                </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,6">
                     <StackPanel>
                         <TextBlock x:Name="TxtProps" TextWrapping="Wrap" Text="Nič nie je vybrané."/>
@@ -161,35 +233,6 @@
                         </Expander>
                     </StackPanel>
                 </ScrollViewer>
-            </DockPanel>
-
-            <DockPanel Grid.Column="2" Background="{StaticResource Bar}">
-                <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource Line}"/>
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Text="PRIEČINKY  ·  výstup diktátov"/>
-                <StackPanel DockPanel.Dock="Bottom" Margin="10" >
-                    <TextBlock Text="SPRÁVCA ZARIADENIA" Style="{StaticResource PaneHeader}" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="TxtDeviceName" Text="Mikrofón"/>
-                    <Button Style="{StaticResource ToolBtn}" HorizontalAlignment="Left" Content="⚙ Nastavenia zariadenia" Click="MenuDevice_Click"/>
-                </StackPanel>
-                <ListBox x:Name="LstFolders" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" SelectionChanged="LstFolders_SelectionChanged" Padding="6">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Background="White" Padding="10,7" Margin="0,0,0,2">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Path}" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource Mut}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="↗ priečinok prevzatý z Via.Scripta" FontSize="10.5" Foreground="{StaticResource Brand}" Visibility="{Binding PrepisVisibility}"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="1" Background="{StaticResource BrandSoft}" CornerRadius="12" MinWidth="24" Height="24" VerticalAlignment="Top">
-                                        <TextBlock Text="{Binding Count}" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Brand}"/>
-                                    </Border>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
             </DockPanel>
         </Grid>
 

@@ -27,6 +27,11 @@ public class DictationItem : INotifyPropertyChanged
     public string DeviceModel { get; set; } = string.Empty;
     public string Sha256 { get; set; } = string.Empty;
     public List<HistoryEntry> History { get; set; } = new();
+    public string? TrashedFromKey { get; set; }
+    public string? TrashedFromDir { get; set; }
+    public DateTime? TrashedAt { get; set; }
+    public DateTime? InFolderSince { get; set; }
+    public bool IsPending => DictationStatus.IsPending(Status);
     public void AddHistory(string ev, string detail = "") => History.Add(new HistoryEntry { Event = ev, Detail = detail });
 
     public bool IsSelected { get => _isSelected; set { _isSelected = value; OnPropertyChanged(); } }

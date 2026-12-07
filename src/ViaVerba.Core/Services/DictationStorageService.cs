@@ -18,12 +18,25 @@ public class DictationStorageService
     public List<DictationItem> LoadFolderItems(string folderKey)
     {
         var dir = _settings.GetFolderPathByKey(folderKey);
+        return LoadDirectoryItems(dir, folderKey, folderKey == "archive");
+    }
+
+    /// <summary>Diktaty v konkretnom adresari (aj podpriecinku, napr. A\Autor). Rozpracovane (.rec) sa vynechavaju.</summary>
+    public List<DictationItem> LoadDirectoryItems(string dir, string folderKey, bool recursive = false)
+    {
         Directory.CreateDirectory(dir);
-        var opt = folderKey == "archive" ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
-        return Directory.EnumerateFiles(dir, "*.wav", opt)
+        return Directory.EnumerateFiles(dir, "*.wav", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
+            .Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(File.GetCreationTime)
             .Select(w => LoadSingleItem(w, folderKey))
             .ToList();
+    }
+
+    /// <summary>Pocet diktatov v priecinku (bez podpriecinkov, archiv vratane).</summary>
+    public int Count(string dir, bool recursive = false)
+    {
+        try { return Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.wav", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).Count(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) : 0; }
+        catch { return 0; }
     }
 
     public DictationItem LoadSingleItem(string wavPath, string folderKey)
@@ -66,7 +79,11 @@ public class DictationStorageService
             Id = meta?.Id ?? Guid.NewGuid().ToString("N"),
             DeviceModel = meta?.DeviceModel ?? string.Empty,
             Sha256 = meta?.Sha256 ?? string.Empty,
-            History = meta?.History ?? new List<HistoryEntry>()
+            History = meta?.History ?? new List<HistoryEntry>(),
+            TrashedFromKey = meta?.TrashedFromKey,
+            TrashedFromDir = meta?.TrashedFromDir,
+            TrashedAt = meta?.TrashedAt,
+            InFolderSince = meta?.InFolderSince
         };
     }
 
@@ -102,35 +119,48 @@ public class DictationStorageService
             Id = item.Id,
             DeviceModel = item.DeviceModel,
             Sha256 = item.Sha256,
-            History = item.History
+            History = item.History,
+            TrashedFromKey = item.TrashedFromKey,
+            TrashedFromDir = item.TrashedFromDir,
+            TrashedAt = item.TrashedAt,
+            InFolderSince = item.InFolderSince
         };
         return JsonSerializer.Serialize(meta, JsonOpts);
     }
 
-    public void MoveItemToFolder(DictationItem item, string targetFolderKey)
+    /// <summary>Presunie WAV aj JSON do priecinka (alebo jeho podpriecinka). Ak tam subor s rovnakym menom je, prida casovu priponu.</summary>
+    public void MoveItemToFolder(DictationItem item, string targetFolderKey, string? targetDir = null)
     {
-        string targetDir = _settings.GetFolderPathByKey(targetFolderKey);
+        var fromKey = item.FolderKey;
+        var fromDir = Path.GetDirectoryName(item.FullWavPath) ?? "";
+        targetDir ??= _settings.GetFolderPathByKey(targetFolderKey);
         if (targetFolderKey == "archive") targetDir = Path.Combine(targetDir, item.CreatedAt.ToString("yyyy-MM"));
         Directory.CreateDirectory(targetDir);
 
         var destWav = Path.Combine(targetDir, Path.GetFileName(item.FullWavPath));
         if (string.Equals(item.FullWavPath, destWav, StringComparison.OrdinalIgnoreCase)) return;
-
         if (File.Exists(destWav))
-        {
             destWav = Path.Combine(targetDir, $"{Path.GetFileNameWithoutExtension(destWav)}_{DateTime.Now:HHmmss}.wav");
-        }
 
         var oldJson = item.FullJsonPath;
         File.Move(item.FullWavPath, destWav);
         item.FullWavPath = destWav;
         item.FileName = Path.GetFileName(destWav);
         item.FolderKey = targetFolderKey;
+        item.InFolderSince = DateTime.Now;
         item.AddHistory("Presunute", targetFolderKey);
 
-        if (targetFolderKey == "finished") item.Status = "Spracovane";
-        if (targetFolderKey == "prepis") item.Status = "Caka na prepis";
-        if (targetFolderKey == "archive") item.Status = "Archivovane";
+        if (targetFolderKey == "trash")
+        {
+            if (fromKey != "trash") { item.TrashedFromKey = fromKey; item.TrashedFromDir = fromDir; item.TrashedAt = DateTime.Now; }
+        }
+        else
+        {
+            item.TrashedFromKey = null; item.TrashedFromDir = null; item.TrashedAt = null;
+            if (targetFolderKey == "finished") item.Status = "Spracované";
+            if (targetFolderKey == "prepis") item.Status = "Čaká na prepis";
+            if (targetFolderKey == "archive") item.Status = "Archivované";
+        }
 
         if (File.Exists(oldJson))
         {
@@ -141,26 +171,35 @@ public class DictationStorageService
         SaveMetadata(item);
     }
 
+    /// <summary>Tlacidlo Hotove: podla nastavenia do Hotovych, alebo rovno Na prepis (Via.Scripta).</summary>
+    public string Finish(DictationItem item)
+    {
+        var target = _settings.Current.FinishTarget == FinishTarget.Prepis ? "prepis" : "finished";
+        item.AddHistory("Hotové", target == "prepis" ? "odovzdané na prepis" : "");
+        MoveItemToFolder(item, target);
+        return target;
+    }
+
+    /// <summary>Zmaze natrvalo, ak to priecinok tak ma nastavene (Kos vzdy). Inak treba volat MoveToTrash.</summary>
+    public bool DeleteIsPermanent(string folderKey) => folderKey == "trash" || _settings.Current.Policy(folderKey).Delete == DeleteMode.Permanent;
+
+    public void MoveToTrash(DictationItem item) { item.AddHistory("Zmazané", "do koša"); MoveItemToFolder(item, "trash"); }
+
+    /// <summary>Vrati diktat z Kosa tam, odkial bol zmazany (ak ten adresar uz neexistuje, do korena povodneho priecinka).</summary>
+    public string Restore(DictationItem item)
+    {
+        var key = item.TrashedFromKey ?? "folderA";
+        var dir = item.TrashedFromDir;
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) dir = null;
+        item.AddHistory("Obnovené z koša", key);
+        MoveItemToFolder(item, key, dir);
+        return key;
+    }
+
     public void DeletePermanently(DictationItem item)
     {
         if (File.Exists(item.FullWavPath)) File.Delete(item.FullWavPath);
         if (File.Exists(item.FullJsonPath)) File.Delete(item.FullJsonPath);
-    }
-
-    public int ArchiveOldFinishedItems()
-    {
-        var finishedItems = LoadFolderItems("finished");
-        var cutoff = DateTime.Now.AddDays(-Math.Max(1, _settings.Current.RetentionDays));
-        int count = 0;
-        foreach (var item in finishedItems)
-        {
-            if (item.CreatedAt <= cutoff || item.Status == "Spracovane")
-            {
-                MoveItemToFolder(item, "archive");
-                count++;
-            }
-        }
-        return count;
     }
 
     public void EnsureSampleDictationIfEmpty()

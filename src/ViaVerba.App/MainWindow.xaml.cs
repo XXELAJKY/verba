@@ -18,16 +18,25 @@ using ViaVerba.Services;
 
 namespace ViaVerba;
 
-public class FolderCard : INotifyPropertyChanged
+public class FolderNode : INotifyPropertyChanged
 {
-    private int _count;
+    private int _count; private bool _expanded, _selected, _highlight, _visible = true;
     public string Key { get; init; } = "";
+    public string Dir { get; init; } = "";
     public string Title { get; init; } = "";
-    public string Path { get; set; } = "";
-    public bool IsPrepis { get; init; }
-    public Visibility PrepisVisibility => IsPrepis ? Visibility.Visible : Visibility.Collapsed;
-    public int Count { get => _count; set { _count = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count))); } }
+    public string Icon { get; init; } = "📁";
+    public bool IsRoot { get; init; } = true;
+    public ObservableCollection<FolderNode> Children { get; } = new();
+    public FontWeight Weight => IsRoot ? FontWeights.SemiBold : FontWeights.Normal;
+    public Brush TitleBrush => Key == "work" ? new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28)) : new SolidColorBrush(Color.FromRgb(0x1F, 0x2D, 0x3A));
+    public int Count { get => _count; set { _count = value; On(nameof(Count)); } }
+    public bool IsExpanded { get => _expanded; set { _expanded = value; On(nameof(IsExpanded)); } }
+    public bool IsSelected { get => _selected; set { _selected = value; On(nameof(IsSelected)); } }
+    public bool Highlight { get => _highlight; set { _highlight = value; On(nameof(Highlight)); } }
+    public bool Visible { get => _visible; set { _visible = value; On(nameof(Visible)); On(nameof(Visibility)); } }
+    public Visibility Visibility => _visible ? Visibility.Visible : Visibility.Collapsed;
     public event PropertyChangedEventHandler? PropertyChanged;
+    private void On(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
 }
 
 public partial class MainWindow : Window
@@ -40,8 +49,11 @@ public partial class MainWindow : Window
     private HidButtonMapper? _mapper;
     private readonly DispatcherTimer _timer = new();
     private readonly ObservableCollection<DictationItem> _items = new();
-    private readonly List<FolderCard> _cards = new();
-    private string _folderKey = "folderA";
+    private readonly ObservableCollection<FolderNode> _tree = new();
+    private FolderNode? _node;
+    private string _folderKey => _node?.Key ?? "folderA";
+    private readonly DispatcherTimer _maintTimer = new() { Interval = TimeSpan.FromHours(1) };
+    private Point? _dragStart;
     private DictationItem? _recording;
     private bool _ready, _binding, _dragging;
     private readonly IDssConverter? _dss = DssConverterLocator.Find(AppContext.BaseDirectory);
@@ -54,17 +66,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DgList.ItemsSource = _items;
 
-        _cards.AddRange(new[]
-        {
-            new FolderCard { Key = "folderA", Title = "Priečinok A" },
-            new FolderCard { Key = "folderB", Title = "Priečinok B" },
-            new FolderCard { Key = "prepis", Title = "Na prepis · Via.Scripta", IsPrepis = true },
-            new FolderCard { Key = "finished", Title = "Hotové" },
-            new FolderCard { Key = "archive", Title = "Archív" },
-            new FolderCard { Key = "trash", Title = "Kôš" },
-        });
-        LstFolders.ItemsSource = _cards;
-
+        TvFolders.ItemsSource = _tree;
         _audio.StateChanged += () => Dispatcher.Invoke(UpdateTransportUi);
         _audio.PlaybackCompleted += () => Dispatcher.Invoke(() => { SldTimeline.Value = 0; Msg("Prehrávanie dokončené."); });
 
@@ -73,12 +75,17 @@ public partial class MainWindow : Window
         _timer.Start();
 
         SourceInitialized += (_, _) => { _hotkeys.Register(this); _hotkeys.HotkeyPressed += id => Dispatcher.Invoke(() => HandleHotkey(id)); };
-        Closing += (_, _) => { _timer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _audio.Dispose(); };
+        Closing += MainWindow_Closing;
+        _maintTimer.Tick += (_, _) => RunMaintenance(false);
+        _maintTimer.Start();
 
         _ready = true;
         TxtAuthor.Text = S.DefaultAuthor;
-        LstFolders.SelectedIndex = 0;
-        RefreshFolderPaths();
+        CmbSaveTo.SelectedIndex = S.SaveNewTo switch { "folderB" => 1, "prepis" => 2, _ => 0 };
+        BuildTree();
+        bool recovered = RecoverUnfinished();
+        SelectNode(recovered ? "work" : "folderA");
+        RunMaintenance(true);
         StartHid();
         UpdateTransportUi();
     }
@@ -90,33 +97,267 @@ public partial class MainWindow : Window
     private List<DictationItem> SelectedMany() => DgList.SelectedItems.Cast<DictationItem>().ToList();
     private bool IsRecording => _audio.HasSession;
 
-    private void RefreshFolderPaths()
+    // ---------- strom priecinkov ----------
+    private static readonly (string Key, string Title, string Icon)[] Roots =
     {
-        foreach (var c in _cards)
+        ("work", "Rozpracované", "●"), ("folderA", "Priečinok A", "📁"), ("folderB", "Priečinok B", "📁"),
+        ("prepis", "Na prepis · Via.Scripta ↗", "📁"), ("finished", "Hotové", "✓"), ("archive", "Archív", "🗄"), ("trash", "Kôš", "🗑")
+    };
+
+    private void BuildTree()
+    {
+        var expanded = _tree.SelectMany(r => new[] { r }.Concat(r.Children)).Where(n => n.IsExpanded).Select(n => n.Key).ToHashSet();
+        var selKey = _node?.Key; var selDir = _node?.Dir;
+        _tree.Clear();
+        var rolePaths = AppSettings.FolderKeys.Select(k => FolderValidation.Norm(S.PathOf(k))).ToHashSet();
+        foreach (var (key, title, icon) in Roots)
         {
-            c.Path = _settingsService.GetFolderPathByKey(c.Key);
-            try { c.Count = Directory.Exists(c.Path) ? Directory.EnumerateFiles(c.Path, "*.wav", c.Key == "archive" ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).Count() : 0; }
-            catch { c.Count = 0; }
+            var dir = S.PathOf(key);
+            var n = new FolderNode { Key = key, Dir = dir, Title = title, Icon = icon, IsExpanded = expanded.Contains(key) };
+            if (key is not ("work" or "trash"))
+            {
+                try
+                {
+                    if (Directory.Exists(dir))
+                        foreach (var sub in Directory.GetDirectories(dir).OrderBy(x => x))
+                        {
+                            var name = System.IO.Path.GetFileName(sub);
+                            if (name.StartsWith('_') || name.StartsWith('.') || rolePaths.Contains(FolderValidation.Norm(sub))) continue;
+                            n.Children.Add(new FolderNode { Key = key, Dir = sub, Title = name, Icon = "", IsRoot = false });
+                        }
+                }
+                catch { }
+            }
+            _tree.Add(n);
         }
-        LstFolders.Items.Refresh();
+        RefreshCounts();
+        if (selKey != null) SelectNode(selKey, selDir);
+    }
+
+    private void RefreshCounts()
+    {
+        foreach (var r in _tree)
+        {
+            r.Count = _storage.Count(r.Dir, r.Key == "archive");
+            foreach (var c in r.Children) c.Count = _storage.Count(c.Dir, r.Key == "archive");
+            if (r.Key == "work") r.Visible = IsRecording || r.Count > 0;
+        }
         TxtStAuthor.Text = "Autor: " + S.DefaultAuthor;
+        BtnFinishedBig.ToolTip = S.FinishTarget == FinishTarget.Prepis ? "Hotové: presunie diktát rovno Na prepis (Via.Scripta)" : "Hotové: presunie diktát do priečinka Hotové";
+    }
+
+    private FolderNode? FindNode(string key, string? dir = null)
+    {
+        foreach (var r in _tree)
+        {
+            if (r.Key != key) continue;
+            if (dir == null || FolderValidation.Norm(dir) == FolderValidation.Norm(r.Dir)) return r;
+            var c = r.Children.FirstOrDefault(x => FolderValidation.Norm(x.Dir) == FolderValidation.Norm(dir));
+            if (c != null) { r.IsExpanded = true; return c; }
+            return r;
+        }
+        return null;
+    }
+
+    private void SelectNode(string key, string? dir = null)
+    {
+        var n = FindNode(key, dir); if (n == null) return;
+        if (n.Key == "work") n.Visible = true;
+        if (_node == n) { LoadFolder(); return; }
+        n.IsSelected = true;   // vyvola TvFolders_SelectedItemChanged
+        if (_node != n) { _node = n; LoadFolder(); }
+    }
+
+    private void Flash(string key, string? dir = null)
+    {
+        var n = FindNode(key, dir); if (n == null) return;
+        n.Highlight = true;
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };
+        t.Tick += (_, _) => { n.Highlight = false; t.Stop(); };
+        t.Start();
+    }
+
+    private string TitleOf(string key) => Roots.FirstOrDefault(r => r.Key == key).Title?.Replace(" ↗", "") ?? key;
+
+    private void TvFolders_SelectedItemChanged(object s, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (!_ready || e.NewValue is not FolderNode n || n == _node) return;
+        if (IsRecording && n.Key != "work")
+        {
+            Msg("Najprv ukončite diktát (■ Ukončiť diktát) alebo ho pozastavte a ukončite.");
+            var w = FindNode("work");
+            Dispatcher.BeginInvoke(() => { if (w != null) w.IsSelected = true; });
+            return;
+        }
+        if (!IsRecording) _audio.StopAll();
+        _node = n; LoadFolder();
+    }
+
+    private void TvFolders_PreviewMouseRightButtonDown(object s, MouseButtonEventArgs e)
+    {
+        if (NodeFrom(e.OriginalSource) is { } n && !IsRecording) n.IsSelected = true;
+    }
+
+    private static FolderNode? NodeFrom(object src)
+    {
+        var d = src as DependencyObject;
+        while (d != null && d is not TreeViewItem) d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return (d as TreeViewItem)?.DataContext as FolderNode;
+    }
+
+    private void TreeOpen_Click(object s, RoutedEventArgs e)
+    {
+        var dir = _node?.Dir; if (dir == null) return;
+        Directory.CreateDirectory(dir);
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true }); } catch (Exception ex) { Msg(ex.Message); }
+    }
+
+    private void ItemOpenLocation_Click(object s, RoutedEventArgs e)
+    {
+        if (Selected is not { } it) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + it.FullWavPath + "\"") { UseShellExecute = true }); } catch (Exception ex) { Msg(ex.Message); }
+    }
+
+    private void TreeNewSub_Click(object s, RoutedEventArgs e)
+    {
+        if (_node == null || _node.Key is "work" or "trash" or "archive") { Msg("Podpriečinok sa dá vytvoriť v A, B, Na prepis a Hotové."); return; }
+        var name = Prompt("Nový podpriečinok", $"Názov podpriečinka v {TitleOf(_node.Key)} (napr. meno autora):");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0) { Msg("Názov obsahuje nepovolené znaky."); return; }
+        var dir = System.IO.Path.Combine(_node.Dir, name.Trim());
+        Directory.CreateDirectory(dir);
+        var key = _node.Key;
+        BuildTree(); SelectNode(key, dir);
+    }
+
+    private string? Prompt(string title, string text)
+    {
+        var w = new Window { Title = title, Width = 380, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, ResizeMode = ResizeMode.NoResize };
+        var sp = new StackPanel { Margin = new Thickness(14) };
+        var tb = new TextBox { Padding = new Thickness(4, 3, 4, 3), Margin = new Thickness(0, 6, 0, 10) };
+        var ok = new Button { Content = "OK", IsDefault = true, Width = 80, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => w.DialogResult = true;
+        sp.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }); sp.Children.Add(tb); sp.Children.Add(ok);
+        w.Content = sp; w.Loaded += (_, _) => tb.Focus();
+        return w.ShowDialog() == true ? tb.Text : null;
+    }
+
+    private void TreeSettings_Click(object s, RoutedEventArgs e) => OpenOptions(0, _node?.Key);
+
+    private void TreeEmptyTrash_Click(object s, RoutedEventArgs e)
+    {
+        if (IsRecording) return;
+        var items = _storage.LoadFolderItems("trash");
+        if (items.Count == 0) { Msg("Kôš je prázdny."); return; }
+        if (MessageBox.Show(this, $"Natrvalo zmazať všetky diktáty v koši ({items.Count})? Nedá sa to vrátiť.", "Vysypať kôš", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        _audio.StopAll();
+        foreach (var it in items) _storage.DeletePermanently(it);
+        LoadFolder(); Msg($"Kôš vysypaný: {items.Count}");
+    }
+
+    // ---------- presun myšou ----------
+    private void DgList_PreviewMouseLeftButtonDown(object s, MouseButtonEventArgs e)
+    {
+        _dragStart = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject) != null ? e.GetPosition(null) : null;
+    }
+
+    private void DgList_PreviewMouseMove(object s, MouseEventArgs e)
+    {
+        if (_dragStart is not { } st || e.LeftButton != MouseButtonState.Pressed || IsRecording) return;
+        var p = e.GetPosition(null);
+        if (Math.Abs(p.X - st.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(p.Y - st.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _dragStart = null;
+        var list = SelectedMany(); if (list.Count == 0 || _folderKey == "work") return;
+        DragDrop.DoDragDrop(DgList, new DataObject("ViaVerbaItems", list), DragDropEffects.Move);
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null && d is not T) d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return d as T;
+    }
+
+    private void TvFolders_DragOver(object s, DragEventArgs e)
+    {
+        var n = NodeFrom(e.OriginalSource);
+        e.Effects = n != null && n.Key != "work" && e.Data.GetDataPresent("ViaVerbaItems") ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void TvFolders_Drop(object s, DragEventArgs e)
+    {
+        if (NodeFrom(e.OriginalSource) is not { } n || n.Key == "work" || e.Data.GetData("ViaVerbaItems") is not List<DictationItem> list) return;
+        _audio.StopAll();
+        int ok = 0;
+        foreach (var it in list)
+        {
+            try
+            {
+                if (n.Key == "trash") _storage.MoveToTrash(it);
+                else _storage.MoveItemToFolder(it, n.Key, n.IsRoot || n.Key == "archive" ? null : n.Dir);
+                ok++;
+            }
+            catch (Exception ex) { Msg(ex.Message); }
+        }
+        LoadFolder(); Flash(n.Key, n.Dir);
+        Msg($"Presunuté do {(n.IsRoot ? TitleOf(n.Key) : TitleOf(n.Key) + " › " + n.Title)}: {ok}");
+    }
+
+    // ---------- udrzba a obnova ----------
+    private bool RecoverUnfinished()
+    {
+        var dir = S.PathOf("work");
+        Directory.CreateDirectory(dir);
+        var wavs = Directory.EnumerateFiles(dir, "*.wav").Where(f => f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var w in wavs) { try { WavSegmentEditor.Recover(w); } catch { } }
+        if (wavs.Count == 0) return false;
+        MessageBox.Show(this, $"V priečinku Rozpracované sú neukončené diktáty ({wavs.Count}), napríklad po výpadku programu.\n\nVyberte diktát v Rozpracovaných: môžete ho dopočúvať, pokračovať v nahrávaní a potom stlačiť ■ Ukončiť diktát.",
+            "Via.Verba: neukončené diktáty", MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
+    }
+
+    private void RunMaintenance(bool startup)
+    {
+        if (IsRecording) return;
+        try
+        {
+            var r = FolderMaintenance.Run(_storage, S, DateTime.Now);
+            if (r.Archived + r.TrashEmptied > 0) { Msg($"Údržba priečinkov: archivované {r.Archived}, z koša zmazané {r.TrashEmptied}."); if (!startup) LoadFolder(Selected?.FullWavPath); }
+        }
+        catch (Exception ex) { Msg("Údržba priečinkov zlyhala: " + ex.Message); }
+    }
+
+    private void MainWindow_Closing(object? s, CancelEventArgs e)
+    {
+        if (IsRecording)
+        {
+            var r = MessageBox.Show(this, "Diktát nie je ukončený.\n\nÁno: ukončiť a uložiť diktát.\nNie: nechať ho v Rozpracovaných a pokračovať pri ďalšom spustení.\nZrušiť: nezatvárať.",
+                "Via.Verba", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Cancel) { e.Cancel = true; return; }
+            if (r == MessageBoxResult.Yes) BtnStop_Click(this, new RoutedEventArgs());
+        }
+        _timer.Stop(); _maintTimer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _audio.Dispose();
     }
 
     private void LoadFolder(string? keepPath = null)
     {
-        if (!_ready) return;
+        if (!_ready || _node == null) return;
         var q = TxtFilter.Text.Trim();
         _items.Clear();
-        foreach (var it in _storage.LoadFolderItems(_folderKey))
+        var list = _node.IsRoot ? _storage.LoadFolderItems(_node.Key) : _storage.LoadDirectoryItems(_node.Dir, _node.Key, _node.Key == "archive");
+        foreach (var raw in list)
         {
+            var it = _recording != null && string.Equals(raw.FullWavPath, _recording.FullWavPath, StringComparison.OrdinalIgnoreCase) ? _recording : raw;
             if (q.Length > 0 && !(it.FileName + it.Author + it.RecordType + it.Note).Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
             _items.Add(it);
         }
-        TxtCurrentFolder.Text = _cards.FirstOrDefault(c => c.Key == _folderKey)?.Title ?? "";
+        TxtCurrentFolder.Text = _node.IsRoot ? TitleOf(_node.Key) : TitleOf(_node.Key) + " › " + _node.Title;
+        TxtTreePath.Text = _node.Dir;
         TxtStCount.Text = "Diktátov: " + _items.Count;
-        RefreshFolderPaths();
+        BtnRestore.Visibility = _node.Key == "trash" ? Visibility.Visible : Visibility.Collapsed;
+        RefreshCounts();
         var keep = keepPath == null ? null : _items.FirstOrDefault(i => string.Equals(i.FullWavPath, keepPath, StringComparison.OrdinalIgnoreCase));
-        if (keep != null) DgList.SelectedItem = keep; else BindDetail(null);
+        if (keep != null) { DgList.SelectedItem = keep; DgList.ScrollIntoView(keep); BindDetail(keep); } else BindDetail(null);
     }
 
     private void BindDetail(DictationItem? it)
@@ -193,6 +434,7 @@ public partial class MainWindow : Window
         BtnRecBtn.ToolTip = _audio.Mode == EngineMode.Recording ? "Pozastaviť nahrávanie" : "Nahrávať od tejto pozície";
         CmbRecMode.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
         BtnNewBig.IsEnabled = !rec;
+        BtnFinishedBig.IsEnabled = !rec;
         TxtStMode.Text = _audio.Mode switch
         {
             EngineMode.Recording => "● Nahrávam", EngineMode.Playing => "Prehrávam",
@@ -201,37 +443,62 @@ public partial class MainWindow : Window
     }
 
     // ---------- nahravanie a prehravanie ----------
+    private string SaveToKey => (CmbSaveTo.SelectedItem as ComboBoxItem)?.Tag as string ?? "folderA";
+
+    private void CmbSaveTo_SelectionChanged(object s, SelectionChangedEventArgs e)
+    {
+        if (!_ready || _binding) return;
+        S.SaveNewTo = SaveToKey; _settingsService.Save(S);
+    }
+
     private void BtnNew_Click(object sender, RoutedEventArgs e)
     {
         if (IsRecording) return;
         _audio.StopAll();
-        var key = S.SaveNewToPrepisInput ? "prepis" : (_folderKey is "folderA" or "folderB" ? _folderKey : "folderA");
         var name = $"Dict_{DateTime.Now:yyyy-MM-dd_HHmmss}.wav";
-        var path = System.IO.Path.Combine(_settingsService.GetFolderPathByKey(key), name);
+        var dir = S.PathOf("work"); Directory.CreateDirectory(dir);
+        var path = System.IO.Path.Combine(dir, name);
         _recording = new DictationItem
         {
-            FullWavPath = path, FileName = name, FolderKey = key, Status = "Rozpracované", Priority = CmbPriority.SelectedIndex == 1 ? "Statim (!)" : "Normálna",
+            FullWavPath = path, FileName = name, FolderKey = "work", Status = "Rozpracované", Priority = CmbPriority.SelectedIndex == 1 ? "Statim (!)" : "Normálna",
             Author = S.DefaultAuthor, RecordType = "Diktát", Note = TxtComment.Text, FormatLabel = $"WAV {S.SampleRate / 1000.0:0.#} kHz",
-            CreatedAt = DateTime.Now, DeviceModel = S.SelectedMicModel
+            CreatedAt = DateTime.Now, DeviceModel = S.SelectedMicModel, InFolderSince = DateTime.Now
         };
-        try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); }
+        _recording.AddHistory("Nahrávanie spustené", S.SelectedMicModel);
+        try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); _storage.SaveMetadata(_recording); }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (_folderKey != key) { _folderKey = key; LstFolders.SelectedItem = _cards.First(c => c.Key == key); }
-        _items.Insert(0, _recording);
-        Msg("Nahrávanie: " + name);
+        SelectNode("work");
+        LoadFolder(path);
+        Msg("Nahrávam: " + name + "  ·  pauza ❚❚, návrat a prehranie, pokračovanie ●, na konci ■ Ukončiť diktát");
     }
 
+    /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
     private void BtnStop_Click(object sender, RoutedEventArgs e)
     {
         if (!IsRecording) { _audio.StopAll(); return; }
+        var it = _recording;
+        var dur = _audio.TotalDuration;
         _audio.StopAll();
-        var it = _recording; _recording = null;
-        if (it == null) return;
-        it.Status = "Nové";
-        it.AddHistory("Nahraté", S.SelectedMicModel);
-        try { _storage.StampIntegrity(it); } catch (Exception ex) { Msg("Kontrolný súčet sa nepodarilo vypočítať: " + ex.Message); _storage.SaveMetadata(it); }
+        _recording = null;
+        if (it == null) { LoadFolder(); return; }
+        var target = SaveToKey;
+        try
+        {
+            it.DurationSeconds = dur.TotalSeconds;
+            it.Status = "Nové";
+            it.AddHistory("Diktát ukončený", Fmt(dur));
+            _storage.StampIntegrity(it);
+            _storage.MoveItemToFolder(it, target);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Diktát sa nepodarilo presunúť, zostáva v Rozpracovaných: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SelectNode("work"); return;
+        }
+        SelectNode(target);
         LoadFolder(it.FullWavPath);
-        Msg("Uložené: " + it.FileName);
+        Flash(target);
+        Msg($"Uložené do {TitleOf(target)}: {it.FileName}");
     }
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
@@ -302,18 +569,23 @@ public partial class MainWindow : Window
     }
 
     // ---------- zoznam, priecinky, akcie ----------
-    private void LstFolders_SelectionChanged(object s, SelectionChangedEventArgs e)
-    {
-        if (!_ready || LstFolders.SelectedItem is not FolderCard c) return;
-        if (!IsRecording) _audio.StopAll();
-        _folderKey = c.Key; LoadFolder();
-    }
-
     private void DgList_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
         if (!_ready || IsRecording) return;
         _audio.StopAll();
         BindDetail(Selected);
+        if (_folderKey == "work" && Selected is { } it)
+        {
+            try
+            {
+                _audio.OpenSession(it.FullWavPath, S.AudioDeviceIndex);
+                _recording = it;
+                if (_recording.Status != "Rozpracované") _recording.Status = "Rozpracované";
+                RefreshCounts();
+                Msg("Neukončený diktát otvorený: ▶ prehrať, ● pokračovať v nahrávaní, ■ Ukončiť diktát.");
+            }
+            catch (Exception ex) { Msg("Diktát sa nedá otvoriť: " + ex.Message); }
+        }
     }
 
     private void DgList_MouseDoubleClick(object s, MouseButtonEventArgs e) { if (Selected != null) BtnPlay_Click(s, e); }
@@ -325,29 +597,53 @@ public partial class MainWindow : Window
         var list = SelectedMany(); if (list.Count == 0) { Msg("Najprv vyberte diktát."); return; }
         if (_folderKey == "prepis") { Msg("Diktát už je v priečinku na prepis."); return; }
         _audio.StopAll();
+        if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
         foreach (var it in list) { it.AddHistory("Odovzdané do prepisu", "Via.Scripta"); _storage.MoveItemToFolder(it, "prepis"); }
-        LoadFolder(); Msg($"Odovzdané Via.Scripta: {list.Count}");
+        LoadFolder(); Flash("prepis"); Msg($"Odovzdané Via.Scripta: {list.Count}");
     }
 
     private void BtnFinished_Click(object s, RoutedEventArgs e)
     {
         var list = SelectedMany(); if (list.Count == 0) { Msg("Najprv vyberte diktát."); return; }
+        if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
+        if (_folderKey is "finished" or "archive" or "trash") { Msg("Tlačidlo Hotové sa používa v priečinkoch A, B a Na prepis."); return; }
         _audio.StopAll();
-        foreach (var it in list) _storage.MoveItemToFolder(it, "finished");
-        LoadFolder();
+        string target = "finished";
+        foreach (var it in list) target = _storage.Finish(it);
+        LoadFolder(); Flash(target);
+        Msg(target == "prepis" ? $"Hotové, odovzdané Na prepis (Via.Scripta): {list.Count}" : $"Presunuté do Hotových: {list.Count}");
     }
 
     private void BtnDelete_Click(object s, RoutedEventArgs e)
     {
         var list = SelectedMany(); if (list.Count == 0 || IsRecording) return;
+        if (_folderKey == "work") return;
         _audio.StopAll();
-        if (_folderKey == "trash")
+        if (_storage.DeleteIsPermanent(_folderKey))
         {
-            if (MessageBox.Show(this, $"Natrvalo zmazať {list.Count} diktátov? Nedá sa to vrátiť.", "Via.Verba", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            var where = _folderKey == "trash" ? "z koša" : $"z priečinka {TitleOf(_folderKey)} (nastavené: mazať natrvalo)";
+            if (MessageBox.Show(this, $"Natrvalo zmazať {list.Count} diktátov {where}? Nedá sa to vrátiť.", "Via.Verba", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             foreach (var it in list) _storage.DeletePermanently(it);
+            Msg($"Natrvalo zmazané: {list.Count}");
         }
-        else foreach (var it in list) _storage.MoveItemToFolder(it, "trash");
+        else
+        {
+            foreach (var it in list) _storage.MoveToTrash(it);
+            Flash("trash"); Msg($"Presunuté do koša: {list.Count} (dá sa obnoviť)");
+        }
         LoadFolder();
+    }
+
+    private void BtnRestore_Click(object s, RoutedEventArgs e)
+    {
+        if (_folderKey != "trash") { Msg("Obnoviť sa dá len z koša."); return; }
+        var list = SelectedMany(); if (list.Count == 0) { Msg("Najprv vyberte diktát."); return; }
+        _audio.StopAll();
+        var keys = new HashSet<string>();
+        foreach (var it in list) keys.Add(_storage.Restore(it));
+        LoadFolder();
+        foreach (var k in keys) Flash(k);
+        Msg($"Obnovené: {list.Count} → {string.Join(", ", keys.Select(TitleOf))}");
     }
 
     private void BtnSend_Click(object s, RoutedEventArgs e)
@@ -392,13 +688,14 @@ public partial class MainWindow : Window
         if (errs.Count > 0) MessageBox.Show(this, string.Join("\n", errs), "Import", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void OpenOptions(int tab)
+    private void OpenOptions(int tab, string? folderKey = null)
     {
-        var dlg = new SettingsWindow(S, tab) { Owner = this };
+        var dlg = new SettingsWindow(S, tab, folderKey) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settingsService.Save(dlg.Result);
         TxtAuthor.Text = S.DefaultAuthor;
-        StartHid(); LoadFolder(Selected?.FullWavPath);
+        _binding = true; CmbSaveTo.SelectedIndex = S.SaveNewTo switch { "folderB" => 1, "prepis" => 2, _ => 0 }; _binding = false;
+        StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath);
     }
 
     private void MenuFolders_Click(object s, RoutedEventArgs e) => OpenOptions(0);
@@ -446,7 +743,7 @@ public partial class MainWindow : Window
         {
             case DictationAction.Record: BtnRec_Click(this, rs); break;
             case DictationAction.NewDictation: BtnNew_Click(this, rs); break;
-            case DictationAction.Stop: BtnStop_Click(this, rs); break;
+            case DictationAction.Stop: if (_audio.Mode is EngineMode.Recording or EngineMode.Playing) _audio.Pause(); break;   // ako STOP na mikrofone v ODMS; ukoncenie diktatu: F3 alebo tlacidlo
             case DictationAction.Play: if (_audio.Mode != EngineMode.Playing) BtnPlay_Click(this, rs); break;
             case DictationAction.Pause: _audio.Pause(); break;
             case DictationAction.Rewind: BtnRew_Click(this, rs); break;

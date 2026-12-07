@@ -31,4 +31,10 @@ public class DictationMetadata
     public double DurationSeconds { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public List<int> IndexMarkersSec { get; set; } = new();
+    /// <summary>Odkial bol diktat presunuty do Kosa (kvoli obnoveniu).</summary>
+    public string? TrashedFromKey { get; set; }
+    public string? TrashedFromDir { get; set; }
+    public DateTime? TrashedAt { get; set; }
+    /// <summary>Kedy sa diktat dostal do aktualneho priecinka (pre archivaciu).</summary>
+    public DateTime? InFolderSince { get; set; }
 }

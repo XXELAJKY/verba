@@ -27,9 +27,17 @@ public partial class SettingsWindow : Window
     private DictationAction? _learning;
     private TextBlock _hidStatus = null!;
 
-    public SettingsWindow(AppSettings current, int tab)
+    private readonly string? _focusFolder;
+    private static readonly Dictionary<string, string> PathKey = new()
+    {
+        ["folderA"] = "a", ["folderB"] = "b", ["prepis"] = "prepis", ["finished"] = "fin", ["archive"] = "arch", ["trash"] = "trash"
+    };
+
+    public SettingsWindow(AppSettings current, int tab, string? focusFolder = null)
     {
         Result = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(current)) ?? new AppSettings();
+        Result.Migrate();
+        _focusFolder = focusFolder;
         InitializeComponent();
         BuildFolders(); BuildDevice(); BuildUser(); BuildSend();
         Tabs.SelectedIndex = Math.Clamp(tab, 0, 3);
@@ -72,19 +80,81 @@ public partial class SettingsWindow : Window
     }
 
     // ----- Priecinky -----
+    private ComboBox Combo(StackPanel host, string label, string[] items, int selected, Action<int> set)
+    {
+        host.Children.Add(Label(label));
+        var c = new ComboBox();
+        foreach (var i in items) c.Items.Add(i);
+        c.SelectedIndex = Math.Max(0, selected);
+        host.Children.Add(c);
+        _commit.Add(() => set(c.SelectedIndex));
+        return c;
+    }
+
+    private static string FolderTitle(string k) => k switch
+    {
+        "folderA" => "Priečinok A", "folderB" => "Priečinok B", "prepis" => "Na prepis · Via.Scripta",
+        "finished" => "Hotové", "archive" => "Archív", "trash" => "Kôš", _ => k
+    };
+
     private void BuildFolders()
     {
         var h = PnlFolders;
         h.Children.Add(Note("Na prepis (Via.Scripta) je priečinok, z ktorého Via.Scripta berie zvukové záznamy na prepis. Cestu zadajte rovnakú, akú má Via.Scripta v Nastaveniach ako vstupný priečinok."));
         PathRow("Na prepis (vstup Prepisu)", "prepis", Result.PrepisInputPath, h);
-        Check(h, "Nové nahrávky ukladať rovno do toho istého priečinka, v ktorom čakajú záznamy na prepis", Result.SaveNewToPrepisInput, v => Result.SaveNewToPrepisInput = v);
-        h.Children.Add(new TextBlock { Text = "Ostatné priečinky", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+
+        h.Children.Add(new TextBlock { Text = "Postup", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        var saveKeys = new[] { "folderA", "folderB", "prepis" };
+        Combo(h, "Po „Ukončiť diktát“ uložiť do", new[] { "Priečinok A", "Priečinok B", "Na prepis · Via.Scripta" }, Array.IndexOf(saveKeys, Result.SaveNewTo), i => Result.SaveNewTo = saveKeys[Math.Max(0, i)]);
+        Combo(h, "Tlačidlo ✓ Hotové presunie diktát do", new[] { "Hotové", "Na prepis · Via.Scripta (podľa cesty vyššie)" }, Result.FinishTarget == FinishTarget.Prepis ? 1 : 0, i => Result.FinishTarget = i == 1 ? FinishTarget.Prepis : FinishTarget.Finished);
+        h.Children.Add(Note("Hotové a Na prepis zostávajú dva rôzne priečinky. Druhou voľbou len určíte, že dokončený diktát ide rovno na prepis."));
+
+        h.Children.Add(new TextBlock { Text = "Priečinky", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
         PathRow("Priečinok A", "a", Result.FolderAPath, h);
         PathRow("Priečinok B", "b", Result.FolderBPath, h);
         PathRow("Hotové", "fin", Result.FinishedPath, h);
         PathRow("Archív", "arch", Result.ArchivePath, h);
         PathRow("Kôš", "trash", Result.TrashPath, h);
-        Field(h, "Uchovanie hotových (dni)", Result.RetentionDays.ToString(), v => { if (int.TryParse(v, out var n) && n > 0) Result.RetentionDays = n; });
+
+        h.Children.Add(new TextBlock { Text = "Archivácia a mazanie (pre každý priečinok)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        h.Children.Add(Note("Nespracované diktáty (Nové, Rozpracované, Čaká na prepis) sa automaticky nikdy nearchivujú ani nemažú. Zmazané diktáty sa dajú z koša obnoviť do pôvodného priečinka."));
+        foreach (var key in AppSettings.FolderKeys)
+        {
+            var pol = Result.Policy(key);
+            var exp = new Expander { Header = FolderTitle(key), Margin = new Thickness(0, 6, 0, 0), IsExpanded = key == _focusFolder };
+            var sp = new StackPanel { Margin = new Thickness(18, 4, 0, 6) };
+            if (key is "folderA" or "folderB" or "prepis" or "finished")
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                var cb = new CheckBox { Content = "Automaticky archivovať diktáty staršie ako", IsChecked = pol.AutoArchive, VerticalAlignment = VerticalAlignment.Center };
+                var days = new TextBox { Text = pol.ArchiveAfterDays.ToString(), Width = 50, Margin = new Thickness(6, 0, 6, 0), Padding = new Thickness(3, 2, 3, 2) };
+                row.Children.Add(cb); row.Children.Add(days); row.Children.Add(new TextBlock { Text = "dní", VerticalAlignment = VerticalAlignment.Center });
+                sp.Children.Add(row);
+                _commit.Add(() => { pol.AutoArchive = cb.IsChecked == true; if (int.TryParse(days.Text, out var d) && d > 0) pol.ArchiveAfterDays = d; });
+            }
+            if (key != "trash")
+            {
+                sp.Children.Add(Label("Zmazať"));
+                var del = new ComboBox();
+                del.Items.Add("Do koša (dá sa obnoviť)"); del.Items.Add("Natrvalo (vždy s potvrdením)");
+                del.SelectedIndex = pol.Delete == DeleteMode.Permanent ? 1 : 0;
+                sp.Children.Add(del);
+                _commit.Add(() => pol.Delete = del.SelectedIndex == 1 ? DeleteMode.Permanent : DeleteMode.ToTrash);
+            }
+            else
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                var days = new TextBox { Text = pol.EmptyTrashAfterDays.ToString(), Width = 50, Margin = new Thickness(6, 0, 6, 0), Padding = new Thickness(3, 2, 3, 2) };
+                row.Children.Add(new TextBlock { Text = "Automaticky natrvalo zmazať z koša po", VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(days); row.Children.Add(new TextBlock { Text = "dňoch (0 = nikdy)", VerticalAlignment = VerticalAlignment.Center });
+                sp.Children.Add(row);
+                _commit.Add(() => { if (int.TryParse(days.Text, out var d) && d >= 0) pol.EmptyTrashAfterDays = d; });
+            }
+            exp.Content = sp;
+            h.Children.Add(exp);
+            if (key == _focusFolder) exp.Loaded += (_, _) => exp.BringIntoView();
+        }
+
         h.Children.Add(new TextBlock { Text = "Prechod z ODMS", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
         h.Children.Add(Note("Via.Verba vie v ODMS vyhľadať nastavené priečinky a autora a ponúknuť ich na prevzatie. ODMS sa nemení, heslá sa nečítajú a nič sa neprevezme bez vášho potvrdenia."));
         var odms = new Button { Content = "Zistiť nastavenia ODMS…", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 5, 10, 5) };
@@ -100,13 +170,31 @@ public partial class SettingsWindow : Window
             var scan = await System.Threading.Tasks.Task.Run(() => OdmsSettingsScanner.Scan(OdmsSettingsScanner.DefaultFileRoots(), new WindowsRegistrySource()));
             var w = new OdmsAdoptWindow(scan) { Owner = this };
             if (w.ShowDialog() != true || w.Chosen.Count == 0) return;
+            var proposed = AppSettings.FolderKeys.ToDictionary(k => k, k => _paths[PathKey[k]].Text.Trim());
+            var changes = new List<string>();
+            string? author = null;
             foreach (var (f, role) in w.Chosen)
             {
-                if (f.Kind == FindingKind.Author) { if (_authorBox != null) _authorBox.Text = f.Value; continue; }
-                var key = role switch { FolderRole.A => "a", FolderRole.B => "b", FolderRole.Finished => "fin", FolderRole.Archive => "arch", FolderRole.Trash => "trash", FolderRole.Prepis => "prepis", _ => null };
-                if (key != null && _paths.TryGetValue(key, out var tb)) tb.Text = f.Value;
+                if (f.Kind == FindingKind.Author) { author = f.Value; changes.Add($"Autor: {_authorBox?.Text} → {f.Value}"); continue; }
+                var key = role switch { FolderRole.A => "folderA", FolderRole.B => "folderB", FolderRole.Finished => "finished", FolderRole.Archive => "archive", FolderRole.Trash => "trash", FolderRole.Prepis => "prepis", _ => null };
+                if (key == null) continue;
+                changes.Add($"{FolderTitle(key)}: {proposed[key]} → {f.Value}");
+                proposed[key] = f.Value;
             }
-            MessageBox.Show(this, "Vybrané nastavenia sú vyplnené. Platia po stlačení Uložiť.", "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Information);
+            var odmsFolders = scan.Findings.Where(x => x.Kind == FindingKind.Folder).Select(x => x.Value);
+            var issues = FolderValidation.Check(proposed, odmsFolders);
+            var errors = issues.Where(i => i.Level == IssueLevel.Error).ToList();
+            if (errors.Count > 0)
+            {
+                MessageBox.Show(this, "Takto sa to prevziať nedá:\n\n• " + string.Join("\n• ", errors.Select(x => x.Message)) + "\n\nNič sa nezmenilo. Upravte roly alebo cesty a skúste znova.", "Prevzatie z ODMS", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var warn = issues.Where(i => i.Level == IssueLevel.Warning).Select(x => "• " + x.Message).ToList();
+            var text = "Zmeny:\n" + string.Join("\n", changes) + (warn.Count > 0 ? "\n\nUpozornenia:\n" + string.Join("\n", warn) : "") + "\n\nVyplniť tieto hodnoty? Uložia sa až tlačidlom OK.";
+            if (MessageBox.Show(this, text, "Prevzatie z ODMS", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            foreach (var k in AppSettings.FolderKeys) _paths[PathKey[k]].Text = proposed[k];
+            if (author != null && _authorBox != null) _authorBox.Text = author;
+            MessageBox.Show(this, "Vybrané nastavenia sú vyplnené. Platia po stlačení OK.", "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { MessageBox.Show(this, "Zisťovanie zlyhalo: " + ex.Message, "Via.Verba"); }
         finally { btn.Content = old; btn.IsEnabled = true; }
@@ -309,6 +397,14 @@ public partial class SettingsWindow : Window
         Result.FolderAPath = _paths["a"].Text.Trim(); Result.FolderBPath = _paths["b"].Text.Trim();
         Result.FinishedPath = _paths["fin"].Text.Trim(); Result.ArchivePath = _paths["arch"].Text.Trim(); Result.TrashPath = _paths["trash"].Text.Trim();
         foreach (var c in _commit) c();
+        var issues = FolderValidation.Check(FolderValidation.FromSettings(Result));
+        var errors = issues.Where(i => i.Level == IssueLevel.Error).ToList();
+        if (errors.Count > 0)
+        {
+            Tabs.SelectedIndex = 0;
+            MessageBox.Show(this, "Nastavenia priečinkov nie sú v poriadku:\n\n• " + string.Join("\n• ", errors.Select(x => x.Message)), "Možnosti", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (_workProfile is { HasButtons: true })
         {
             Result.HidProfiles.RemoveAll(p => p.Name == _workProfile.Name);

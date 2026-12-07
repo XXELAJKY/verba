@@ -302,10 +302,115 @@ public class WavSegmentTests
     }
 
     [Fact]
+    public void RecoverMergesUnfinishedSegment()
+    {
+        var m = Make(new[] { 1, 2, 3, 4 }); var r = Make(new[] { 8, 9 });
+        File.Move(r, m + ".rec");
+        ViaVerba.Audio.WavSegmentEditor.WriteSegInfo(m, 1 * 2, ViaVerba.Audio.RecordMode.Insert);
+        Assert.True(ViaVerba.Audio.WavSegmentEditor.Recover(m));
+        Assert.Equal(new short[] { 1, 8, 9, 2, 3, 4 }, Read(m));
+        Assert.False(File.Exists(m + ".rec")); Assert.False(File.Exists(m + ".seg"));
+    }
+
+    [Fact]
     public void OverwriteLongerThanTailExtendsFile()
     {
         var m = Make(new[] { 1, 2, 3 }); var r = Make(new[] { 5, 6, 7 });
         ViaVerba.Audio.WavSegmentEditor.Merge(m, r, 2 * 2, ViaVerba.Audio.RecordMode.Overwrite);
         Assert.Equal(new short[] { 1, 2, 5, 6, 7 }, Read(m));
+    }
+}
+
+public class FolderPolicyTests
+{
+    private static (ViaVerba.Services.SettingsService, ViaVerba.Services.DictationStorageService, string) Setup()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vvf_" + Guid.NewGuid().ToString("N"));
+        var settings = new ViaVerba.Services.SettingsService();
+        var c = settings.Current;
+        c.FolderAPath = Path.Combine(root, "A"); c.FolderBPath = Path.Combine(root, "B"); c.FinishedPath = Path.Combine(root, "F");
+        c.ArchivePath = Path.Combine(root, "Arch"); c.TrashPath = Path.Combine(root, "T"); c.PrepisInputPath = Path.Combine(root, "P");
+        c.FolderPolicies = FolderPolicy.Defaults(); c.FinishTarget = FinishTarget.Finished;
+        foreach (var k in AppSettings.FolderKeys) Directory.CreateDirectory(c.PathOf(k));
+        return (settings, new ViaVerba.Services.DictationStorageService(settings), root);
+    }
+
+    private static DictationItem Add(ViaVerba.Services.DictationStorageService st, string dir, string key, string status, DateTime since)
+    {
+        var wav = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".wav"); File.WriteAllBytes(wav, new byte[44]);
+        var it = st.LoadSingleItem(wav, key); it.Status = status; it.InFolderSince = since; st.SaveMetadata(it); return it;
+    }
+
+    [Fact]
+    public void FinishGoesToFinishedOrPrepisBySetting()
+    {
+        var (s, st, _) = Setup();
+        var a = Add(st, s.Current.FolderAPath, "folderA", "Nové", DateTime.Now);
+        Assert.Equal("finished", st.Finish(a));
+        s.Current.FinishTarget = FinishTarget.Prepis;
+        var b = Add(st, s.Current.FolderAPath, "folderA", "Nové", DateTime.Now);
+        Assert.Equal("prepis", st.Finish(b));
+        Assert.StartsWith(s.Current.PrepisInputPath, b.FullWavPath);
+        Assert.Equal("Čaká na prepis", b.Status);
+    }
+
+    [Fact]
+    public void TrashRestoresToOriginalSubfolder()
+    {
+        var (s, st, _) = Setup();
+        var sub = Path.Combine(s.Current.FolderBPath, "Autor X"); Directory.CreateDirectory(sub);
+        var it = Add(st, sub, "folderB", "Nové", DateTime.Now);
+        st.MoveToTrash(it);
+        var re = st.LoadSingleItem(it.FullWavPath, "trash");
+        Assert.Equal("folderB", re.TrashedFromKey);
+        Assert.Equal("folderB", st.Restore(re));
+        Assert.Equal(sub, Path.GetDirectoryName(re.FullWavPath));
+        Assert.Null(re.TrashedFromKey);
+        Assert.False(st.DeleteIsPermanent("folderA"));
+        Assert.True(st.DeleteIsPermanent("trash"));
+    }
+
+    [Fact]
+    public void MaintenanceArchivesOldAndProtectsPending()
+    {
+        var (s, st, _) = Setup();
+        var old = DateTime.Now.AddDays(-40);
+        Add(st, s.Current.FinishedPath, "finished", "Spracované", old);
+        Add(st, s.Current.FinishedPath, "finished", "Spracované", DateTime.Now);
+        s.Current.Policy("folderA").AutoArchive = true; s.Current.Policy("folderA").ArchiveAfterDays = 10;
+        Add(st, s.Current.FolderAPath, "folderA", "Nové", old);          // chranene
+        Add(st, s.Current.FolderAPath, "folderA", "Odoslané", old);       // archivuje sa
+        var sub = Path.Combine(s.Current.FolderAPath, "Autor Test"); Directory.CreateDirectory(sub);
+        Add(st, sub, "folderA", "Odoslané", old);                         // aj z podpriecinka
+        s.Current.Policy("trash").EmptyTrashAfterDays = 7;
+        var t1 = Add(st, s.Current.FolderBPath, "folderB", "Odoslané", old); st.MoveToTrash(t1); t1.TrashedAt = old; st.SaveMetadata(t1);
+        var t2 = Add(st, s.Current.FolderBPath, "folderB", "Nové", old); st.MoveToTrash(t2); t2.TrashedAt = old; st.SaveMetadata(t2);
+        var r = ViaVerba.Services.FolderMaintenance.Run(st, s.Current, DateTime.Now);
+        Assert.Equal(3, r.Archived);
+        Assert.Equal(1, r.TrashEmptied);
+        Assert.Equal(2, r.SkippedPending);
+        Assert.Single(st.LoadFolderItems("finished"));
+        Assert.Single(st.LoadFolderItems("folderA"));
+        Assert.Single(st.LoadFolderItems("trash"));
+    }
+
+    [Fact]
+    public void ValidationFindsSharedAndOdmsFolders()
+    {
+        var p = new Dictionary<string, string> { ["folderA"] = @"C:\D\A", ["finished"] = @"C:\D\A", ["prepis"] = @"C:\D\P", ["trash"] = "" };
+        var issues = ViaVerba.Services.FolderValidation.Check(p, new[] { @"c:\d\p\" });
+        Assert.Contains(issues, i => i.Level == ViaVerba.Services.IssueLevel.Error && i.Message.Contains("Hotové"));
+        Assert.Contains(issues, i => i.Level == ViaVerba.Services.IssueLevel.Error && i.Message.Contains("Kôš"));
+        Assert.Contains(issues, i => i.Message.Contains("ODMS"));
+    }
+
+    [Fact]
+    public void MigratesOldSaveToPrepisFlag()
+    {
+        var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"SaveNewToPrepisInput\":true,\"RetentionDays\":14}")!;
+        s.Migrate();
+        Assert.Equal("prepis", s.SaveNewTo);
+        Assert.Equal(14, s.Policy("finished").ArchiveAfterDays);
+        Assert.Equal(6, s.FolderPolicies.Count);
     }
 }
