@@ -184,18 +184,21 @@ body.minimode .mplay{display:block}
 .r1{box-sizing:border-box;max-width:100%}.r1 .seek{min-width:0!important;flex:1 1 300px}.tr .gap{width:8px}.tr{flex-wrap:nowrap}
 .play>*{min-width:0}
 .newd{min-width:108px}.fin{min-width:104px}.tr{gap:3px}
+.nb{background:none;border:0;color:#e8eef5;padding:5px 12px;border-radius:14px;cursor:pointer;font:inherit}.nb:hover{background:#2c4560}
 </style>
 </head>
 <body>
 <div class="win" id="win">
   <div class="hd">
     <div class="lg"><i></i>Via.Verba</div><span style="opacity:.4">|</span>
-    <span class="hp"><span class="dot"></span>Synchronizácia priečinkov: Aktívna</span>
     <span class="hp">Režim: Diktovanie</span>
     <span class="hp"><span class="dot" id="hDot"></span><span id="hDev">RecMic II RM-4110S</span>: <span id="hSt" style="color:#8fd3b0">Pripravený</span></span>
     <span class="sp"></span>
-    <span style="font-size:12px;opacity:.7">Prototyp · ukážkové dáta · nič sa neukladá</span>
-    <select aria-label="Jazyk"><option>SK · Slovenčina</option><option>EN · English</option></select>
+    <button class="nb" id="hMini" title="Prepnúť do mini prehrávača">⤡ Mini prehrávač</button>
+    <button class="nb" id="hImp" title="Importovať WAV, DSS alebo DS2 (Ctrl+I)">⇩ Import</button>
+    <button class="nb" id="tSend" title="Odoslať vybrané diktáty: e-mail, FTP, cloud">⇪ Odoslať…</button>
+    <button class="nb" id="hHelp" title="Skratky a pomoc">? Pomoc</button>
+    <select aria-label="Jazyk" title="Prototyp · ukážkové dáta"><option>SK</option><option>EN</option></select>
   </div>
   <div class="apptabs" role="tablist" aria-label="Karty aplikácie">
     <button class="at" role="tab" aria-selected="true">Diktovanie</button>
@@ -233,7 +236,6 @@ body.minimode .mplay{display:block}
           <button class="sg" data-t="Prepis" role="radio" aria-checked="true">Na prepis</button>
           <button class="sg" data-t="Hotové" role="radio">Hotové</button>
         </span>
-        <button class="tb sendb" id="tSend" title="Odoslať vybrané diktáty: e-mail, FTP, cloud">⇪ Odoslať…</button>
       </div>
       <div class="seek"><div class="ticks" id="ticks"></div><input type="range" id="seek" min="0" max="100" value="0" aria-label="Poloha"></div>
       <div class="time" id="time">00:00:00 / 00:00:00</div>
@@ -576,6 +578,7 @@ const _start=startRec;startRec=function(){_start();if(sess&&$('#optMini').checke
 const _stop=stopRec;stopRec=function(){const was=!!sess;_stop();if(was){miniOff();$('#bMini').style.display='none'}};
 $('#tNew').onclick=startRec;$('#pStop').onclick=stopRec;
 $('#bOut').onclick=()=>{const d=$('#bOut').textContent.includes('Diktafón');$('#bOut').textContent=d?'🔈 Reproduktory':'🎙 Diktafón';toast(d?'Prehrávanie v reproduktoroch počítača.':'Prehrávanie v diktafóne.')};
+$('#hImp').onclick=()=>$('#dImp').showModal();$('#hHelp').onclick=()=>toast('Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka · F5 odoslať');$('#hMini').onclick=()=>{if(sess)miniOn();else toast('Mini prehrávač: v programe funguje aj mimo diktátu.')};
 renderKeys();renderDest();updFin();render();
 </script>
 </body>
