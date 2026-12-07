@@ -307,11 +307,11 @@ body.minimode .mplay{display:block}
     <span>Diktátov: <b id="sCount">0</b></span>
     <span>Autor: <b id="sAuthor">Autor Test</b></span>
     <span>Vstup: <b id="sDev">RecMic II RM-4110S</b></span>
-    <span>Výstup: <b>Reproduktory</b></span>
+    <span>Výstup: <b id="sOut">Diktafón</b></span>
     <span>Anonymizácia zapnutá</span>
     <span id="sMode">Pripravené</span>
     <span id="sSend"></span>
-    <span style="margin-left:auto;border-right:0">Via.Verba · neskôr karta Diktovanie vo Via.Scripta</span>
+    <span style="margin-left:auto;border-right:0;cursor:pointer" id="sVer" title="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor">Via.Verba <b>v0.6.1</b> · zostavené 07.12.2026</span>
   </div>
 </div>
 
@@ -625,9 +625,10 @@ $('#bMini').onclick=()=>{if(sess)miniOn()};
 const _start=startRec;startRec=function(){_start();if(sess&&$('#optMini').checked)miniOn();$('#bMini').style.display=sess?'inline-block':'none'};
 const _stop=stopRec;stopRec=function(){const was=!!sess;_stop();if(was){miniOff();$('#bMini').style.display='none'}};
 $('#tNew').onclick=startRec;$('#pStop').onclick=stopRec;
-$('#bOut').onclick=()=>{const d=$('#bOut').textContent.includes('Diktafón');$('#bOut').textContent=d?'🔈 Reproduktory':'🎙 Diktafón';toast(d?'Prehrávanie v reproduktoroch počítača.':'Prehrávanie v diktafóne.')};
+$('#bOut').onclick=()=>{const d=$('#bOut').textContent.includes('Diktafón');$('#bOut').textContent=d?'🔈 Reproduktory':'🎙 Diktafón';if($('#sOut'))$('#sOut').textContent=d?'Reproduktory':'Diktafón';toast(d?'Prehrávanie v reproduktoroch počítača.':'Prehrávanie v diktafóne.')};
 $('#hImp').onclick=()=>$('#dImp').showModal();$('#hHelp').onclick=()=>toast('Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka · F5 odoslať');$('#hMini').onclick=()=>{if(sess)miniOn();else toast('Mini prehrávač: v programe funguje aj mimo diktátu.')};
 $('#hAuth').onclick=()=>$('#dAuth').showModal();$$('#dAuth [data-close]').forEach(b=>b.onclick=()=>$('#dAuth').close());
+$('#sVer').onclick=()=>$('#dAuth').showModal();
 renderKeys();renderDest();updFin();render();
 </script>
 </body>
