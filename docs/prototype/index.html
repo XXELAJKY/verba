@@ -165,20 +165,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .desk .fake .fb{padding:18px;color:#6b7c8c;line-height:2}
 .desk .fake .fb i{display:block;height:10px;background:#e8edf2;border-radius:5px;margin:12px 0}
 body.minimode .win{display:none}body.minimode .desk{display:block}
-.mini{display:none;position:fixed;z-index:20;left:calc(50% - 250px);top:24px;width:500px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;user-select:none}
-body.minimode .mini{display:block}
-.mini .mh{display:flex;align-items:center;gap:8px;background:var(--navy,#13263b);color:#e8eef5;padding:6px 10px;cursor:move;font-size:12px}
-.mini .mh .lg2{width:14px;height:14px;border-radius:4px;background:#d94f7c}
-.mini .mh b{font-weight:600}.mini .mh .sp{flex:1}
-.mini .mh button{background:none;border:0;color:#e8eef5;cursor:pointer;font-size:14px;padding:0 4px}
-.mini .mb2{display:flex;align-items:center;gap:6px;padding:8px 10px}
-.mini .pb{width:30px;height:30px}
-.mini .mt{font:600 14px ui-monospace,Consolas,monospace;margin-left:auto;text-align:right}
-.mini .mt small{display:block;font:11px system-ui;color:var(--mut)}
-.mini .fin{height:36px;min-width:110px}
-.mini .meter{width:auto;flex:1;margin:0 10px 8px;height:6px;display:block}
-.mini .mst{font-size:11px;color:var(--mut);padding:0 10px 8px;display:flex;justify-content:space-between}
+.mplay{display:none;position:fixed;z-index:20;left:calc(50% - 330px);top:24px;width:660px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;user-select:none}
+body.minimode .mplay{display:block}
+.mplay .mh{display:flex;align-items:center;gap:8px;background:var(--navy,#13263b);color:#e8eef5;padding:6px 10px;cursor:move;font-size:12px}
+.mplay .mh .lg2{width:14px;height:14px;border-radius:4px;background:#d94f7c}
+.mplay .mh b{font-weight:600}.mplay .mh .sp{flex:1}
+.mplay .mh button{background:none;border:0;color:#e8eef5;cursor:pointer;font-size:14px;padding:0 4px}
+.mplay .mb2{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.mplay .pb{width:30px;height:30px}
+.mplay .mt{font:600 14px ui-monospace,Consolas,monospace;margin-left:auto;text-align:right}
+.mplay .mt small{display:block;font:11px system-ui;color:var(--mut)}
+.mplay .fin{height:36px;min-width:110px}
+.mplay .meter{width:auto;flex:1;margin:0 10px 8px;height:6px;display:block}
+.mplay .mst{font-size:11px;color:var(--mut);padding:0 10px 8px;display:flex;justify-content:space-between}
 .minib{display:none}
+.mseg{display:flex;align-items:center;gap:8px;padding:0 10px 8px;font-size:12px;color:var(--mut)}.mseg .sg{padding:4px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -332,8 +333,7 @@ body.minimode .mini{display:block}
       <div class="row"><label>Predvolený autor</label><input type="text" value="Autor Test"></div>
       <div class="row"><label>Formát nahrávky</label><select><option>WAV 16 kHz mono (odporúčané)</option><option>WAV 22 kHz mono</option></select></div>
       <div class="row"><label>Skratky</label><span>Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span></div>
-      <div class="row"><label>Mini prehrávač</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" id="optMini" checked> Pri novom diktáte prepnúť do mini prehrávača (po Ukončiť diktát sa otvorí celé okno)</label></div>
-      <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Mini prehrávač vždy navrchu</label></div>
+      <div class="row"><label>Mini prehrávač</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" id="optMini" checked> Pri novom diktáte prepnúť do mini prehrávača (po Ukončiť diktát sa otvorí celé okno). Mini prehrávač je vždy navrchu.</label></div>
     </div>
     <div class="tp" id="t4">
       <p style="margin:0 0 8px;color:var(--mut)">Rozbaľte len to, čo používate. Cloud (OneDrive, Google Drive, Dropbox, Nextcloud) nepotrebuje prihlásenie v Via.Verba: stačí cesta k priečinku, ktorý už synchronizuje Windows.</p>
@@ -374,7 +374,7 @@ body.minimode .mini{display:block}
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 <div class="desk" aria-hidden="true"><div class="fake"><div class="ft">NIS · ukážkové okno inej aplikácie (napr. nemocničný systém, snímky)</div><div class="fb">Diktujúci pracuje v inom programe, Via.Verba je zbalená do mini prehrávača navrchu.<i style="width:70%"></i><i style="width:55%"></i><i style="width:82%"></i><i style="width:40%"></i><i style="width:66%"></i></div></div></div>
-<div class="mini" id="mini" role="dialog" aria-label="Mini prehrávač Via.Verba">
+<div class="mplay" id="mini" role="dialog" aria-label="Mini prehrávač Via.Verba">
   <div class="mh" id="miniHead"><span class="lg2"></span><b>Via.Verba</b><span id="miniAuthor">Autor</span><span class="sp"></span><span id="miniState">● Nahrávam</span><button id="miniExpand" title="Rozbaliť celé okno (diktát zostáva otvorený)">⤢</button></div>
   <div class="mb2">
     <button class="pb" id="mRew" title="Pretočiť späť">◀◀</button>
@@ -383,10 +383,15 @@ body.minimode .mini{display:block}
     <button class="pb rec" id="mRec" title="Nahrávať od pozície">●</button>
     <button class="pb" id="mStop" title="Stop">■</button>
     <button class="fin blk" id="mFin" title="Finish dictation">Ukončiť diktát<small class="to">→ Na prepis</small></button>
+    <button class="fin" id="mDone" title="Hotové: počas diktátu neaktívne, platí pre už uložené diktáty" disabled>Hotové<small class="to">→ Na prepis</small></button>
     <div class="mt"><span id="miniTime">00:00:00</span><small id="miniLen">dĺžka 00:00:00</small></div>
   </div>
+  <div class="mseg"><span>Uložiť do</span>
+    <span class="seg" role="radiogroup" aria-label="Uložiť do">
+      <button class="sg fons" data-t="FONS" role="radio">NIS FONS</button><button class="sg" data-t="Prepis" role="radio">Na prepis</button><button class="sg" data-t="Hotové" role="radio">Hotové</button>
+    </span></div>
   <span class="meter"><i id="miniLv"></i></span>
-  <div class="mst"><span>Tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu</span><span>ťahajte za lištu</span></div>
+  <div class="mst"><span>Vždy navrchu · tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu</span><span>ťahajte za lištu</span></div>
 </div>
 
 
@@ -559,6 +564,7 @@ function syncMini(){if(!sess)return;const t=fmt(rec?recT:pos);$('#miniTime').tex
  $('#miniState').textContent=rec?'● Nahrávam':(playing?'▶ Prehrávam':'■ Zastavené');$('#miniState').style.color=rec?'#ff9b94':'#8fd3b0';$('#mPlay').textContent=playing?'❚❚':'▶';$('#mRec').disabled=rec}
 [['mRew','pRew'],['mPlay','pPlay'],['mFf','pFf'],['mRec','pRec'],['mStop','pStopB']].forEach(([m,p])=>$('#'+m).onclick=()=>{$('#'+p).click();syncMini()});
 $('#mFin').onclick=()=>$('#pStop').click();
+$$('#mini .sg').forEach(b=>b.onclick=()=>{target=b.dataset.t;updFin();toast({FONS:'Ukončený diktát pôjde do NIS FONS, záloha do Archívu.',Prepis:'Ukončený diktát pôjde Na prepis.','Hotové':'Ukončený diktát pôjde do Hotových.'}[target])});
 $('#miniExpand').onclick=()=>{miniOff();$('#bMini').style.display='inline-block';toast('Celé okno. Diktát zostáva otvorený, ⤡ Mini ho znova zbalí.')};
 $('#bMini').onclick=()=>{if(sess)miniOn()};
 (()=>{const m=$('#mini'),h=$('#miniHead');let dx,dy,dr=false;h.onpointerdown=e=>{if(e.target.tagName==='BUTTON')return;dr=true;const r=m.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;h.setPointerCapture(e.pointerId)};
