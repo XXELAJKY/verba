@@ -31,8 +31,10 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="BtnMini" Style="{StaticResource NavBtn}" Content="⤡ Mini prehrávač" Click="BtnMini_Click" ToolTip="Prepnúť do mini prehrávača (malý pruh vždy navrchu). Späť do celého okna: ⤢ v mini prehrávači."/>
                     <Button Style="{StaticResource NavBtn}" Content="⇩ Import" Click="MenuImport_Click" ToolTip="Importovať WAV, DSS alebo DS2 (Ctrl+I)"/>
+                    <Button Style="{StaticResource NavBtn}" Content="⇪ Odoslať…" Click="BtnSend_Click" ToolTip="Odoslať vybrané diktáty: e-mail, FTP, cloud (Ctrl+Alt+F5)"/>
                     <Button Style="{StaticResource NavBtn}" Content="? Pomoc" Click="MenuAbout_Click"
                             ToolTip="Ctrl+Alt+F1 nahrať · F2 pauza · F3 ukončiť diktát · F4 značka · F5 odoslať · F5 (v okne) obnoviť · Del zmazať"/>
+                    <Button Style="{StaticResource NavBtn}" Content="ⓘ Autor" Click="MenuAuthor_Click" ToolTip="Autori, podpora a licencie"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -44,8 +46,6 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Background="White" FontWeight="SemiBold" Padding="12,5"
                         Content="⚙ Nastavenia" Click="MenuOptions0_Click" ToolTip="Všetky nastavenia: priečinky, zariadenie, používateľ, odoslanie a cloud, integrácie"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ToolBtn}" Content="⇪ Odoslať…" Click="BtnSend_Click"/>
-                    <Border Width="1" Background="{StaticResource Line}" Margin="6,4"/>
                     <Button x:Name="BtnRestore" Style="{StaticResource ToolBtn}" Content="↶ Obnoviť z koša" Click="BtnRestore_Click" Visibility="Collapsed"/>
                     <TextBlock Text="Autor" Margin="12,0,6,0" Foreground="{StaticResource Mut}"/>
                     <TextBox x:Name="TxtAuthor" Width="300" Padding="4,3" LostFocus="TxtAuthor_LostFocus" ToolTip="Meno autora aj s titulmi"/>

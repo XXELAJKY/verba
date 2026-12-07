@@ -866,6 +866,8 @@ public partial class MainWindow : Window
     private void MenuDevice_Click(object s, RoutedEventArgs e) => OpenOptions(1);
     private void MenuOptions_Click(object s, RoutedEventArgs e) => OpenOptions(2);
     private void MenuExit_Click(object s, RoutedEventArgs e) => Close();
+    private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void MenuAbout_Click(object s, RoutedEventArgs e) => MessageBox.Show(this,
         "Via.Verba: náhrada za ODMS Dictation. Neskôr karta Diktovanie vo Via.Scripta.\n\n" +
         "Skratky (fungujú aj mimo okna):\nCtrl+Alt+F1 nahrať · F2 pauza · F3 ukončiť diktát · F4 značka · F5 odoslať\n\n" +

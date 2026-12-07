@@ -1,0 +1,6 @@
+Via.Verba - licencie pouzitych kniznic
+NAudio 2.2.1 ............................ MIT                 (NAudio-MIT.txt)
+SoundTouch.Net 2.3.2 .................... LGPL-2.1-or-later   (SoundTouch.Net-LGPL-2.1.txt) - samostatna vymenitelna DLL
+HidSharp 2.1.0 .......................... Apache-2.0          (HidSharp-Apache-2.0.txt)
+System.Security.Cryptography.ProtectedData 8.0.0, .NET 8 ... MIT (DotNet-MIT.txt, DotNet-THIRD-PARTY-NOTICES.txt)
+Dekoder DSS/DS2 nie je sucastou programu; ak sa prida do priecinka tools, plati jeho vlastna licencia.

@@ -65,3 +65,10 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **0.5.2**: v mini prehrávači **Ukončiť diktát** uloží diktát do zvoleného cieľa a mini zostane pripravený na ďalší diktát (v lište sa ukáže, kam sa uložil); **Hotové** uloží a prepne do celého okna. V hlavnom okne sa Ukončiť diktát správa ako doteraz.
 - **Výstup zvuku**: tlačidlo **🎙 Diktafón / 🔈 Reproduktory** pri prehrávači aj v mini prehrávači (predvolene diktafón, ako ODMS). Reproduktor mikrofónu sa nájde podľa názvu (RecMic, Olympus, OM System, SpeechMike, Philips) alebo sa vyberie v Nastaveniach mikrofónu; ak sa nenájde, hrá sa cez reproduktory počítača. Prepnutie počas prehrávania pokračuje z tej istej pozície. Neoverené na zariadení.
 - **⚙ pri mikrofóne** (Správca zariadenia) otvorí len nastavenia mikrofónu.
+
+
+## 0.6
+
+- Modrá hlavička: **⤡ Mini prehrávač · ⇩ Import · ⇪ Odoslať… · ? Pomoc · ⓘ Autor**.
+- **ⓘ Autor**: autori (VIAIMAGIA.COM, Claude, Gemini), podpora vývoja (QR, buymeacoffee.com/viaimagia), kontakt, pole „Licencia pre:“ (doplní sa neskôr) a použité knižnice s licenciami. Texty licencií sú v priečinku `licenses` pri programe.
+- Panel nahrávania: ⚑ značka a 🗑 zmazať hneď za prehrávačom; 🎙 Diktafón / 🔈 Reproduktory pri Rýchlosti; ⚙ pri mikrofóne otvorí len nastavenia mikrofónu.
