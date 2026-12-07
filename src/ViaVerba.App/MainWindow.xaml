@@ -30,7 +30,6 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Style="{StaticResource NavBtn}" Content="⇩ Import" Click="MenuImport_Click" ToolTip="Importovať WAV, DSS alebo DS2 (Ctrl+I)"/>
-                    <Button Style="{StaticResource NavBtn}" Content="⚙ Nastavenia" Click="MenuOptions0_Click" ToolTip="Priečinky, zariadenie, používateľ, odoslanie, integrácie"/>
                     <Button Style="{StaticResource NavBtn}" Content="? Pomoc" Click="MenuAbout_Click"
                             ToolTip="Ctrl+Alt+F1 nahrať · F2 pauza · F3 ukončiť diktát · F4 značka · F5 odoslať · F5 (v okne) obnoviť · Del zmazať"/>
                 </StackPanel>
@@ -41,6 +40,8 @@
         <!-- Nastrojovy panel -->
         <Border Grid.Row="2" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1" Padding="8,4">
             <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Background="White" FontWeight="SemiBold" Padding="12,5"
+                        Content="⚙ Nastavenia" Click="MenuOptions0_Click" ToolTip="Všetky nastavenia: priečinky, zariadenie, používateľ, odoslanie a cloud, integrácie"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ToolBtn}" Content="⇪ Odoslať…" Click="BtnSend_Click"/>
                     <Border Width="1" Background="{StaticResource Line}" Margin="6,4"/>
@@ -48,7 +49,7 @@
                     <Button Style="{StaticResource ToolBtn}" Content="Zmazať" Click="BtnDelete_Click" ToolTip="Del"/>
                     <Button x:Name="BtnRestore" Style="{StaticResource ToolBtn}" Content="↶ Obnoviť z koša" Click="BtnRestore_Click" Visibility="Collapsed"/>
                     <TextBlock Text="Autor" Margin="12,0,6,0" Foreground="{StaticResource Mut}"/>
-                    <TextBox x:Name="TxtAuthor" Width="130" Padding="4,3" LostFocus="TxtAuthor_LostFocus"/>
+                    <TextBox x:Name="TxtAuthor" Width="300" Padding="4,3" LostFocus="TxtAuthor_LostFocus" ToolTip="Meno autora aj s titulmi"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -74,6 +75,7 @@
                         <Button x:Name="BtnFinishedBig" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" Margin="6,0,0,0" Click="BtnFinished_Click" ToolTip="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">
                             <StackPanel><TextBlock Text="Hotové" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtDoneTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
                         </Button>
+                        <Button x:Name="BtnMini" Style="{StaticResource ToolBtn}" Content="⤡ Mini" ToolTip="Zbaliť do mini prehrávača" Margin="8,0,0,0" Click="BtnMini_Click" Visibility="Collapsed"/>
                         <TextBlock Text="Uložiť do" Foreground="{StaticResource Mut}" VerticalAlignment="Center" Margin="18,0,6,0"/>
                         <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="16" Background="White" VerticalAlignment="Center" Padding="2">
                             <StackPanel Orientation="Horizontal">
@@ -207,7 +209,7 @@
                 <StackPanel DockPanel.Dock="Top" Background="{StaticResource Bar}"><TextBlock Style="{StaticResource PaneHeader}" Text="VLASTNOSTI"/></StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="10" >
                     <TextBlock Text="SPRÁVCA ZARIADENIA" Style="{StaticResource PaneHeader}" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="TxtDeviceName" Text="Mikrofón" Cursor="Hand" ToolTip="Nastavenia zariadenia" MouseLeftButtonUp="TxtDeviceName_Click"/>
+                    <TextBlock x:Name="TxtDeviceName" Text="Mikrofón"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,6">
                     <StackPanel>

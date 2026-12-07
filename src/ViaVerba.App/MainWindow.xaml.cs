@@ -168,7 +168,12 @@ public partial class MainWindow : Window
     private void Seg_Click(object s, RoutedEventArgs e)
     {
         if (s is not Button b || !Enum.TryParse<FinishTarget>((string)b.Tag, out var t)) return;
-        S.FinishTarget = t; _settingsService.Save(S); UpdateFinishButton();
+        SetTarget(t);
+    }
+
+    private void SetTarget(FinishTarget t)
+    {
+        S.FinishTarget = t; _settingsService.Save(S); UpdateFinishButton(); SyncMini();
         Msg(t switch { FinishTarget.Fons => "Ukončený diktát pôjde do NIS FONS (záloha do Archívu).", FinishTarget.Prepis => "Ukončený diktát pôjde Na prepis.", _ => "Ukončený diktát pôjde do Hotových." });
     }
 
@@ -178,7 +183,61 @@ public partial class MainWindow : Window
     }
 
     private void MenuOptions0_Click(object s, RoutedEventArgs e) => OpenOptions(0);
-    private void TxtDeviceName_Click(object s, MouseButtonEventArgs e) => OpenOptions(1);
+    // ---------- mini prehravac ----------
+    private MiniPlayerWindow? _mini;
+    private bool _closing;
+
+    private void ShowMini()
+    {
+        if (!IsRecording) return;
+        if (_mini == null)
+        {
+            _mini = new MiniPlayerWindow();
+            var rs = new RoutedEventArgs();
+            _mini.Rew += () => BtnRew_Click(this, rs);
+            _mini.Fw += () => BtnFw_Click(this, rs);
+            _mini.Play += () => BtnPlay_Click(this, rs);
+            _mini.Rec += () => BtnRec_Click(this, rs);
+            _mini.StopB += () => BtnStopB_Click(this, rs);
+            _mini.Finish += () => BtnStop_Click(this, rs);
+            _mini.Done += () => BtnFinished_Click(this, rs);
+            _mini.Expand += () => { HideMini(); BtnMini.Visibility = IsRecording ? Visibility.Visible : Visibility.Collapsed; };
+            _mini.TargetChanged += t => SetTarget(t);
+            _mini.Loaded += (_, _) =>
+            {
+                var wa = SystemParameters.WorkArea;
+                _mini.Left = double.IsNaN(S.MiniLeft) ? wa.Left + (wa.Width - _mini.ActualWidth) / 2 : Math.Clamp(S.MiniLeft, wa.Left, wa.Right - 120);
+                _mini.Top = double.IsNaN(S.MiniTop) ? wa.Top + 20 : Math.Clamp(S.MiniTop, wa.Top, wa.Bottom - 60);
+            };
+            SyncMini();
+            _mini.Show();
+        }
+        Hide();
+        _mini.Activate();
+    }
+
+    /// <summary>Zavrie mini prehravac a ukaze cele okno.</summary>
+    private void HideMini()
+    {
+        if (_mini != null)
+        {
+            if (!double.IsNaN(_mini.Left)) { S.MiniLeft = _mini.Left; S.MiniTop = _mini.Top; try { _settingsService.Save(S); } catch { } }
+            _mini.AllowClose = true; _mini.Close(); _mini = null;
+        }
+        if (_closing) return;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void SyncMini()
+    {
+        if (_mini == null) return;
+        _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, _audio.TotalDuration, _audio.CurrentLevel,
+            _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text);
+    }
+
+    private void BtnMini_Click(object s, RoutedEventArgs e) { if (IsRecording) { BtnMini.Visibility = Visibility.Collapsed; ShowMini(); } }
 
     private void Window_PreviewKeyDown(object s, KeyEventArgs e)
     {
@@ -399,8 +458,11 @@ public partial class MainWindow : Window
             var r = MessageBox.Show(this, "Diktát nie je ukončený.\n\nÁno: ukončiť a uložiť diktát.\nNie: nechať ho v Rozpracovaných a pokračovať pri ďalšom spustení.\nZrušiť: nezatvárať.",
                 "Via.Verba", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (r == MessageBoxResult.Cancel) { e.Cancel = true; return; }
+            _closing = true;
             if (r == MessageBoxResult.Yes) BtnStop_Click(this, new RoutedEventArgs());
         }
+        _closing = true;
+        if (_mini != null) { _mini.AllowClose = true; _mini.Close(); _mini = null; }
         _timer.Stop(); _maintTimer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _audio.Dispose();
     }
 
@@ -473,6 +535,7 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         PbLevel.Value = Math.Min(100, _audio.CurrentLevel * 120.0);
+        SyncMini();
         if (_audio.HasSession && _recording != null)
         {
             var pos = _audio.CurrentPosition; var tot = _audio.TotalDuration;
@@ -528,13 +591,15 @@ public partial class MainWindow : Window
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         SelectNode("work");
         LoadFolder(path);
-        Msg("Nahrávam: " + name + "  ·  pauza ❚❚, návrat a prehranie, pokračovanie ●, na konci ■ Ukončiť diktát");
+        Msg("Nahrávam: " + name + "  ·  ■ Stop, návrat a prehranie, ● pokračovať, na konci Ukončiť diktát");
+        if (S.MiniPlayerOnNew) ShowMini(); else BtnMini.Visibility = Visibility.Visible;
     }
 
     /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
     private void BtnStop_Click(object sender, RoutedEventArgs e)
     {
         if (!IsRecording) { _audio.StopAll(); return; }
+        HideMini(); BtnMini.Visibility = Visibility.Collapsed;
         var it = _recording;
         var dur = _audio.TotalDuration;
         _audio.StopAll();

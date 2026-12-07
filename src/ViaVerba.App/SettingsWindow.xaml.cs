@@ -339,7 +339,8 @@ public partial class SettingsWindow : Window
         h.Children.Add(rate);
         _commit.Add(() => { if (rate.SelectedItem is ComboBoxItem ci && ci.Tag is int r) Result.SampleRate = r; });
         Field(h, "Krok pretáčania (s)", Result.SeekStepSeconds.ToString(), v => { if (int.TryParse(v, out var n) && n > 0) Result.SeekStepSeconds = n; });
-        h.Children.Add(Note("Skratky: Ctrl+Alt+F1 nahrať, F2 pauza, F3 stop, F4 značka, F5 odoslať."));
+        h.Children.Add(Note("Skratky (aj mimo okna): Ctrl+Alt+F1 nový diktát / nahrávať, F2 stop, F3 ukončiť diktát, F4 značka, F5 odoslať."));
+        Check(h, "Pri novom diktáte prepnúť do mini prehrávača (vždy navrchu; po Ukončiť diktát sa otvorí celé okno)", Result.MiniPlayerOnNew, v => Result.MiniPlayerOnNew = v);
     }
 
     // ----- Odoslanie a cloud -----

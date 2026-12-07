@@ -53,6 +53,12 @@ public class AppSettings
     public FinishTarget EffectiveFinishTarget => FinishTarget == FinishTarget.Fons && !FonsEnabled ? FinishTarget.Finished : FinishTarget;
     public List<FolderPolicy> FolderPolicies { get; set; } = FolderPolicy.Defaults();
 
+    /// <summary>Pri novom diktate zbalit okno do mini prehravaca (vzdy navrchu); po Ukoncit diktat sa otvori cele okno.</summary>
+    public bool MiniPlayerOnNew { get; set; } = true;
+    /// <summary>Posledna poloha mini prehravaca (NaN = stred hore).</summary>
+    public double MiniLeft { get; set; } = double.NaN;
+    public double MiniTop { get; set; } = double.NaN;
+
     /// <summary>Integracia s NIS STAPRO FONS Enterprise (vystup do pevneho priecinka DSS Playera).</summary>
     public bool FonsEnabled { get; set; }
     /// <summary>Novy diktat ma predvolene zapnute "Do NIS FONS".</summary>

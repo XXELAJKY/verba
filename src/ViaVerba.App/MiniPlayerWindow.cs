@@ -1,0 +1,135 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using ViaVerba.Models;
+
+namespace ViaVerba;
+
+/// <summary>Mini prehravac pocas diktovania: maly pruh vzdy navrchu. Ovladanie posiela do hlavneho okna.</summary>
+public class MiniPlayerWindow : Window
+{
+    public event Action? Rew, Play, Fw, Rec, StopB, Finish, Done, Expand;
+    public event Action<FinishTarget>? TargetChanged;
+
+    private readonly TextBlock _author = new() { Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xEE, 0xF5)), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBlock _time = new() { FontFamily = new FontFamily("Consolas"), FontWeight = FontWeights.SemiBold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly TextBlock _len = new() { FontSize = 11, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly ProgressBar _level = new() { Height = 6, Maximum = 100, BorderThickness = new Thickness(0), Margin = new Thickness(10, 0, 10, 6) };
+    private readonly Button _play, _rec, _done;
+    private readonly TextBlock _finTo = new() { FontSize = 10.5, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly TextBlock _doneTo = new() { FontSize = 10.5, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Button _segFons, _segPrepis, _segDone;
+
+    /// <summary>Zatvorit smie len hlavne okno; inak (Alt+F4, panel uloh) sa mini len rozbali do celeho okna.</summary>
+    public bool AllowClose { get; set; }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!AllowClose) { e.Cancel = true; Expand?.Invoke(); return; }
+        base.OnClosing(e);
+    }
+
+    public MiniPlayerWindow()
+    {
+        Title = "Via.Verba · diktovanie";
+        Topmost = true; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = true;
+        SizeToContent = SizeToContent.WidthAndHeight; Background = Brushes.Transparent; AllowsTransparency = true;
+
+        var root = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(10), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), Margin = new Thickness(10) };
+        root.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.3 };
+        var sp = new StackPanel { Width = 660 };
+
+        // lista (tahanie)
+        var head = new DockPanel { Background = (Brush)FindResource("Navy"), Height = 30, LastChildFill = false };
+        var headBorder = new Border { CornerRadius = new CornerRadius(10, 10, 0, 0), Background = (Brush)FindResource("Navy"), Child = head };
+        var logo = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromRgb(0xD9, 0x4F, 0x7C)), Margin = new Thickness(10, 0, 6, 0) };
+        head.Children.Add(logo);
+        head.Children.Add(new TextBlock { Text = "Via.Verba", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(_author);
+        var expand = new Button { Content = "⤢", ToolTip = "Rozbaliť celé okno (diktát zostáva otvorený)", Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), FontSize = 14, Padding = new Thickness(8, 0, 10, 0), Cursor = Cursors.Hand };
+        expand.Click += (_, _) => Expand?.Invoke();
+        DockPanel.SetDock(expand, Dock.Right); DockPanel.SetDock(_state, Dock.Right);
+        head.Children.Add(expand); head.Children.Add(_state);
+        headBorder.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
+        sp.Children.Add(headBorder);
+
+        // tlacidla
+        var row = new DockPanel { Margin = new Thickness(10, 8, 10, 8) };
+        var times = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        times.Children.Add(_time); times.Children.Add(_len);
+        DockPanel.SetDock(times, Dock.Right); row.Children.Add(times);
+        var btns = new StackPanel { Orientation = Orientation.Horizontal };
+        Button Round(string t, string tip, Action a, Brush? bg = null)
+        {
+            var b = new Button { Content = t, ToolTip = tip, Style = (Style)FindResource("RoundBtn"), Margin = new Thickness(0, 0, 4, 0) };
+            if (bg != null) { b.Background = bg; b.Foreground = Brushes.White; }
+            b.Click += (_, _) => a(); btns.Children.Add(b); return b;
+        }
+        Round("◀◀", "Pretočiť späť", () => Rew?.Invoke());
+        _play = Round("▶", "Prehrať / pauza", () => Play?.Invoke(), (Brush)FindResource("Brand"));
+        Round("▶▶", "Pretočiť vpred", () => Fw?.Invoke());
+        _rec = Round("●", "Nahrávať od pozície", () => Rec?.Invoke(), (Brush)FindResource("Rec"));
+        Round("■", "Stop: diktát zostáva otvorený", () => StopB?.Invoke());
+        var fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Finish dictation (Ctrl+Alt+F3)");
+        fin.Margin = new Thickness(8, 0, 0, 0); fin.Click += (_, _) => Finish?.Invoke(); btns.Children.Add(fin);
+        _done = Pill("Hotové", _doneTo, (Brush)FindResource("Rec"), "Hotové: presúva už uložené diktáty (počas diktátu neaktívne)");
+        _done.Margin = new Thickness(6, 0, 0, 0); _done.Click += (_, _) => Done?.Invoke(); btns.Children.Add(_done);
+        row.Children.Add(btns);
+        sp.Children.Add(row);
+
+        // ulozit do
+        var seg = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 8) };
+        seg.Children.Add(new TextBlock { Text = "Uložiť do", Foreground = (Brush)FindResource("Mut"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var segBox = new StackPanel { Orientation = Orientation.Horizontal };
+        _segFons = Seg("NIS FONS", FinishTarget.Fons, segBox); _segPrepis = Seg("Na prepis", FinishTarget.Prepis, segBox); _segDone = Seg("Hotové", FinishTarget.Finished, segBox);
+        seg.Children.Add(new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(2), Child = segBox });
+        sp.Children.Add(seg);
+
+        _level.Foreground = (Brush)FindResource("Ok"); _level.Background = (Brush)FindResource("BrandSoft");
+        sp.Children.Add(_level);
+        sp.Children.Add(new TextBlock { Text = "Vždy navrchu · tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu · ťahajte za lištu", FontSize = 11, Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 10, 8) });
+
+        root.Child = sp;
+        Content = root;
+    }
+
+    private Button Pill(string title, TextBlock sub, Brush bg, string tip)
+    {
+        var st = new StackPanel();
+        st.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+        st.Children.Add(sub);
+        return new Button { Content = st, Style = (Style)FindResource("PillBtn"), Background = bg, ToolTip = tip };
+    }
+
+    private Button Seg(string text, FinishTarget t, Panel host)
+    {
+        var b = new Button { Content = text, Style = (Style)FindResource("SegBtn"), Tag = t };
+        b.Click += (_, _) => TargetChanged?.Invoke(t);
+        host.Children.Add(b); return b;
+    }
+
+    public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel)
+    {
+        _author.Text = "· " + author;
+        _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : "■ Zastavené";
+        _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));
+        _time.Text = Fmt(pos); _len.Text = "dĺžka " + Fmt(len);
+        _level.Value = Math.Min(100, level * 120.0);
+        _play.Content = playing ? "❚❚" : "▶";
+        _rec.IsEnabled = !recording;
+        _done.IsEnabled = false;
+        _finTo.Text = targetLabel; _doneTo.Text = targetLabel;
+        _segFons.Visibility = fonsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var b in new[] { _segFons, _segPrepis, _segDone })
+        {
+            bool sel = (FinishTarget)b.Tag == target;
+            b.Background = sel ? (b == _segFons ? new SolidColorBrush(Color.FromRgb(0x2F, 0x5D, 0x8A)) : (Brush)FindResource("Brand")) : Brushes.Transparent;
+            b.Foreground = sel ? Brushes.White : (Brush)FindResource("Mut");
+        }
+    }
+
+    private static string Fmt(TimeSpan ts) { if (ts < TimeSpan.Zero) ts = TimeSpan.Zero; return $"{(int)ts.TotalHours:00}:{ts.Minutes:00}:{ts.Seconds:00}"; }
+}

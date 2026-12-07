@@ -54,3 +54,10 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - Platí vždy len jeden cieľ a program si pamätá poslednú voľbu. Obe tlačidlá ukazujú, kam diktát pôjde.
 - **NIS FONS**: nahrávka ide do priečinka FONS (FONS si ju prevezme a zmaže), záloha s históriou zostáva vo Via.Verba v Archíve. Poloha NIS FONS je len pri zapnutej integrácii.
 - Výber „Po ukončení uložiť do A/B“ je zrušený; do A a B sa diktát presúva myšou. „Na prepis · Via.Scripta“ sa volá len „Na prepis“.
+
+
+## 0.5: Mini prehrávač a upratané nastavenia
+
+- **Mini prehrávač**: po Novom diktáte sa okno zbalí do pruhu vždy navrchu (◀◀ ▶ ▶▶ ● ■, Ukončiť diktát, Hotové, Uložiť do, čas, úroveň). ⤢ rozbalí celé okno bez ukončenia diktátu, ⤡ Mini ho znova zbalí. Ukončiť diktát otvorí celé okno na cieľovom priečinku. Poloha sa pamätá. Vypína sa v Nastaveniach → Používateľ.
+- **⚙ Nastavenia**: jediný vstup do nastavení, vpravo v páse s Autorom.
+- Nový diktát, Ukončiť diktát a Hotové sú obdĺžniky s jemne zaoblenými rohmi; pole Autor je širšie (meno s titulmi).
