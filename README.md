@@ -74,3 +74,10 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - Panel nahrávania: ⚑ značka a 🗑 zmazať hneď za prehrávačom; 🎙 Diktafón / 🔈 Reproduktory pri Rýchlosti; ⚙ pri mikrofóne otvorí len nastavenia mikrofónu.
 
 - **Verzia**: je v `Directory.Build.props` (jediné miesto). Zobrazuje sa dole vpravo (kliknutím okno Autor), v titulku okna, v okne Autor a vo vlastnostiach `ViaVerba.exe`; dátum zostavenia sa doplní pri builde. Aktuálne 0.6.2.
+
+
+## 0.6.3: ikona a inštalátor
+
+- **Ikona** (`assets/ViaVerba.svg`, `.ico`): tvar ikony Via.Scripta (krúžok, tyrkysový stred, bodka), ružová farba a dva oblúky hlasu. Je v `ViaVerba.exe`, v oknách, v hlavičke a v mini prehrávači.
+- **Distribúcia**: `build-installer.ps1` (Windows, .NET 8 SDK, Inno Setup 7.1) vytvorí v priečinku `publish` obyčajnú verziu `ViaVerba-<verzia>-win-x64.zip` aj inštalátor `ViaVerba-<verzia>-setup.exe`.
+- **Inštalátor** sa opýta: len pre mňa (bez správcu) alebo pre všetkých (Program Files, správca). Hromadne: `/VERYSILENT /ALLUSERS`. Ponuka Štart, voliteľne plocha, odinštalácia; diktáty a nastavenia používateľa sa pri odinštalovaní nemažú.

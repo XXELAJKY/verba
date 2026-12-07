@@ -7,3 +7,4 @@ obj/
 *.ds2
 *.venc
 settings.json
+publish/

@@ -1,7 +1,7 @@
 <Project>
   <!-- Verzia Via.Verba: menit len tu. Zobrazuje sa dole vpravo v okne, v okne Autor a vo vlastnostiach ViaVerba.exe. -->
   <PropertyGroup>
-    <Version>0.6.2</Version>
+    <Version>0.6.3</Version>
     <Product>Via.Verba</Product>
     <Company>VIAIMAGIA.COM</Company>
     <Copyright>© 2026 VIAIMAGIA.COM, Claude &amp; Gemini</Copyright>

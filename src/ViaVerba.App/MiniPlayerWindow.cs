@@ -36,6 +36,7 @@ public class MiniPlayerWindow : Window
     public MiniPlayerWindow()
     {
         Title = "Via.Verba · diktovanie";
+        Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/ViaVerba.ico"));
         Topmost = true; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = true;
         SizeToContent = SizeToContent.WidthAndHeight; Background = Brushes.Transparent; AllowsTransparency = true;
 
@@ -46,7 +47,7 @@ public class MiniPlayerWindow : Window
         // lista (tahanie)
         var head = new DockPanel { Background = (Brush)FindResource("Navy"), Height = 30, LastChildFill = false };
         var headBorder = new Border { CornerRadius = new CornerRadius(10, 10, 0, 0), Background = (Brush)FindResource("Navy"), Child = head };
-        var logo = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromRgb(0xD9, 0x4F, 0x7C)), Margin = new Thickness(10, 0, 6, 0) };
+        var logo = new System.Windows.Controls.Image { Width = 18, Height = 18, Margin = new Thickness(8, 0, 6, 0), Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/ViaVerba-64.png")) };
         head.Children.Add(logo);
         head.Children.Add(new TextBlock { Text = "Via.Verba", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         head.Children.Add(_author);

@@ -8,6 +8,7 @@
     <AssemblyName>ViaVerba</AssemblyName>
     <RootNamespace>ViaVerba</RootNamespace>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>..\..\assets\ViaVerba.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
@@ -16,5 +17,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\licenses\**" Link="licenses\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\ViaVerba-64.png" Link="Assets\ViaVerba-64.png" />
+    <Resource Include="..\..\assets\ViaVerba.ico" Link="Assets\ViaVerba.ico" />
   </ItemGroup>
 </Project>
