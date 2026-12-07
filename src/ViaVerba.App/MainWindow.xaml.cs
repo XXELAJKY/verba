@@ -96,7 +96,28 @@ public partial class MainWindow : Window
     private static string Fmt(TimeSpan ts) { if (ts < TimeSpan.Zero) ts = TimeSpan.Zero; return $"{(int)ts.TotalHours:00}:{ts.Minutes:00}:{ts.Seconds:00}"; }
     private void Msg(string text) => TxtStMsg.Text = text;
     private DictationItem? Selected => DgList.SelectedItem as DictationItem;
-    private List<DictationItem> SelectedMany() => DgList.SelectedItems.Cast<DictationItem>().ToList();
+    /// <summary>Oznacene (zaskrtnute) diktaty; ak nie je zaskrtnute nic, vybrane riadky.</summary>
+    private List<DictationItem> SelectedMany()
+    {
+        var chk = _items.Where(i => i.IsSelected).ToList();
+        return chk.Count > 0 ? chk : DgList.SelectedItems.Cast<DictationItem>().ToList();
+    }
+
+    private void ChkAll_Click(object s, RoutedEventArgs e)
+    {
+        bool on = ChkAll.IsChecked == true;
+        foreach (var it in _items) it.IsSelected = on;
+        UpdateCheckInfo();
+    }
+
+    private void ChkRow_Click(object s, RoutedEventArgs e) => UpdateCheckInfo();
+
+    private void UpdateCheckInfo()
+    {
+        int n = _items.Count(i => i.IsSelected);
+        ChkAll.IsChecked = _items.Count > 0 && n == _items.Count ? true : n == 0 ? false : null;
+        TxtStCount.Text = "Diktátov: " + _items.Count + (n > 0 ? $" · označených: {n}" : "");
+    }
     private bool IsRecording => _audio.HasSession;
 
     // ---------- strom priecinkov ----------
@@ -490,6 +511,7 @@ public partial class MainWindow : Window
         TxtCurrentFolder.Text = _node.IsRoot ? TitleOf(_node.Key) : TitleOf(_node.Key) + " › " + _node.Title;
         TxtTreePath.Text = _node.Dir;
         TxtStCount.Text = "Diktátov: " + _items.Count;
+        ChkAll.IsChecked = false;
         BtnRestore.Visibility = _node.Key == "trash" ? Visibility.Visible : Visibility.Collapsed;
         RefreshCounts();
         var keep = keepPath == null ? null : _items.FirstOrDefault(i => string.Equals(i.FullWavPath, keepPath, StringComparison.OrdinalIgnoreCase));

@@ -195,6 +195,17 @@
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="34" CanUserResize="False" CanUserSort="False">
+                            <DataGridTemplateColumn.Header>
+                                <CheckBox x:Name="ChkAll" ToolTip="Označiť všetky diktáty v zozname" Click="ChkAll_Click" IsThreeState="False"/>
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Click="ChkRow_Click" ToolTip="Označiť diktát (na hromadné presunutie, odoslanie, zmazanie)"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Súbor" Binding="{Binding FileName}" FontFamily="Consolas" FontWeight="SemiBold" Width="210"/>
                         <DataGridTextColumn Header="Autor" Binding="{Binding Author}" Width="110"/>
                         <DataGridTextColumn Header="Typ práce" Binding="{Binding RecordType}" Width="120"/>
