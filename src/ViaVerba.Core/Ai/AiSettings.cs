@@ -7,6 +7,8 @@ namespace ViaVerba.Ai;
 
 public enum NisPasteMethod { Clipboard, Typing }
 
+public enum AfterTranscriptMove { None, Finished, Archive }
+
 /// <summary>
 /// Nastavenia AI. Názvy polí sú zladené s AiSettings vo Via.Scripta (región, jazyk, model, Anonymize, Verified*, HiddenCombos),
 /// aby sa dali neskôr zlúčiť. Kľúče tu nie sú: sú v ai-keys.dat (DPAPI).
@@ -47,6 +49,12 @@ public class AiSettings
     public bool LiveCorrectAfter { get; set; } = true;
     /// <summary>Služba živého prepisu (Diktát → AI): azure+claude, azure, wlocal+claude, wlocal.</summary>
     public string LiveChoice { get; set; } = "azure+claude";
+
+    // Prepojenie s Diktovaním
+    /// <summary>Diktáty presunuté do „Na prepis“ prepísať cez AI automaticky (zvolenou službou). Inak ostanú pre pisárku vo Via.Scripta.</summary>
+    public bool AutoTranscribePrepis { get; set; }
+    /// <summary>Čo urobiť s diktátom po Hotové prepise: nechať, presunúť do Hotové alebo do Archívu.</summary>
+    public AfterTranscriptMove AfterDoneMove { get; set; } = AfterTranscriptMove.None;
 
     // Dávka
     public int BatchConcurrency { get; set; } = 2;

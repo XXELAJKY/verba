@@ -36,6 +36,8 @@ public partial class MainWindow
         Prepis.NisHandover = DoNisHandover;
         _ai.ResumeAfterStart();
         Prepis.Reload();
+        InitLinks();
+        BuildTree();
         UpdateAiUi();
         UpdateNewButton();
         ShowTab(false);
@@ -97,7 +99,7 @@ public partial class MainWindow
 
     private TranscriptJob NewJob(DictationItem it, string choice) => new()
     {
-        WavPath = it.FullWavPath, DictationFile = it.FileName, Author = it.Author, WorkType = it.RecordType,
+        WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
         Choice = choice, DurationSeconds = it.DurationSeconds,
         Template = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType)
     };

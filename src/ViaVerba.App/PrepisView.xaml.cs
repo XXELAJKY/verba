@@ -76,6 +76,10 @@ public partial class PrepisView : UserControl
     public event Action<int>? ReviewCountChanged;
     /// <summary>Žiadosť o odovzdanie do NIS (hlavné okno sa zmenší, ukáže sa pruh).</summary>
     public Func<TranscriptJob, List<(string Title, string Text)>, bool>? NisHandover;
+    /// <summary>Prepojenie s Diktovaním: skok na diktát, hlásenie hotového prepisu, popis umiestnenia nahrávky.</summary>
+    public event Action<TranscriptJob>? ShowDictationRequested;
+    public event Action<TranscriptJob>? TranscriptDone;
+    public Func<string, string>? DescribeLocation;
 
     public PrepisView()
     {
@@ -214,6 +218,7 @@ public partial class PrepisView : UserControl
             ShowState();
             UpdateOutName();
             LoadWaveform();
+            UpdateDictLink();
             RightTabs.SelectedIndex = (j.Result?.Changes.Count ?? 0) > 0 ? 0 : RightTabs.SelectedIndex;
         }
         finally { _loading = false; }
@@ -230,6 +235,28 @@ public partial class PrepisView : UserControl
             if (bold && size >= FlowDocHelper.H1Size - 0.5) p.Tag = FlowDocHelper.H1;
             else if (bold && size >= FlowDocHelper.H2Size - 0.5) p.Tag = FlowDocHelper.H2;
         }
+    }
+
+    public string? ResolveWavPublic(TranscriptJob j) => ResolveWav(j);
+
+    private void DictLink_Click(object s, RoutedEventArgs e) { if (_job != null) ShowDictationRequested?.Invoke(_job); }
+
+    private void UpdateDictLink()
+    {
+        if (_job == null) { RunDictLink.Text = ""; return; }
+        var path = File.Exists(_job.WavPath) ? _job.WavPath : null;
+        var where = path != null && DescribeLocation != null ? DescribeLocation(path) : (path == null ? "nahrávka sa nenašla" : Path.GetFileName(path));
+        RunDictLink.Text = "📁 Diktát: " + where;
+    }
+
+    /// <summary>Otvorí kartu so skupinou podľa uzla ✨ Prepisy v strome (Na kontrolu, Rozpracované, Hotové).</summary>
+    public void ShowGroup(TranscriptStatus st)
+    {
+        CmbFilter.SelectedIndex = st == TranscriptStatus.Done ? 1 : 0;
+        Reload();
+        if (_job != null && _job.Status == st) return;
+        var j = _rows.Select(r => r.Job).Where(x => x.Status == st).OrderBy(x => x.CreatedAt).FirstOrDefault();
+        if (j != null && ConfirmLeave()) { Open(j); _loading = true; LbJobs.SelectedItem = _rows.FirstOrDefault(r => r.Job.Id == j.Id); _loading = false; }
     }
 
     /// <summary>Nahrávka mohla byť medzičasom presunutá (Archív, Hotové): nájde ju podľa názvu v priečinkoch.</summary>
@@ -869,6 +896,8 @@ public partial class PrepisView : UserControl
             _dirty = false; _editingVersion = false;
             Rtb.IsReadOnly = true;
             RefreshRows(_job.Id); RefreshChanges(); ShowVersionBar(); ShowState(); UpdateOutName();
+            if (!newVersion) TranscriptDone?.Invoke(_job);
+            UpdateDictLink();
             var sug = _ai.Templates.Data.Suggestions().Count;
             Msg($"✓ Hotové: {Path.GetFileName(path)} (02_Hotove_Prepisy)" + (sug > 0 ? $" · návrhy do slovníka: {sug} (Nastavenia → Šablóny a slovník)" : ""));
         }

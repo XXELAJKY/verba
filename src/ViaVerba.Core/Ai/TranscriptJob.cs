@@ -19,6 +19,8 @@ public class TranscriptJob
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
     public string WavPath { get; set; } = "";
     public string DictationFile { get; set; } = "";
+    /// <summary>Id diktátu (z jeho .json): prepojenie prepisu s diktátom aj po presune súboru.</summary>
+    public string DictationId { get; set; } = "";
     public string Author { get; set; } = "";
     public string WorkType { get; set; } = "";
     public string Patient { get; set; } = "";

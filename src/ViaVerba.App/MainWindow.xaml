@@ -219,6 +219,8 @@
                     <DataGrid.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Prehrať" Click="BtnPlay_Click"/>
+                            <MenuItem Header="✨ Otvoriť prepis" Click="OpenTranscript_Click"/>
+                            <MenuItem Header="✨ Prepísať cez AI" Click="BtnAiPrepis_Click"/>
                             <MenuItem Header="Hotové (do zvoleného cieľa)" Click="BtnFinished_Click"/>
                             <MenuItem Header="→ Do prepisu" Click="BtnToPrepis_Click"/>
                             <MenuItem x:Name="MiFons" Header="→ Do NIS FONS (záloha do Archívu)" Click="BtnFons_Click"/>
@@ -246,6 +248,15 @@
                         <DataGridTextColumn Header="Typ práce" Binding="{Binding RecordType}" Width="120"/>
                         <DataGridTextColumn Header="Priorita" Binding="{Binding Priority}" Width="90"/>
                         <DataGridTextColumn Header="Stav" Binding="{Binding Status}" Width="110"/>
+                        <DataGridTemplateColumn Header="Prepis" Width="130" SortMemberPath="TranscriptState">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock VerticalAlignment="Center" ToolTip="Otvoriť prepis v karte Prepis">
+                                        <Hyperlink Click="OpenTranscriptLink_Click" Foreground="#6B4FBB" TextDecorations="None"><Run Text="{Binding TranscriptState, Mode=OneWay}"/></Hyperlink>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Dĺžka" Binding="{Binding DurationFormatted}" Width="70"/>
                         <DataGridTextColumn Header="Vytvorené" Binding="{Binding CreatedFormatted}" Width="*"/>
                     </DataGrid.Columns>

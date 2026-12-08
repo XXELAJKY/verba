@@ -92,8 +92,15 @@
                             <TextBox x:Name="TxtPatient" Width="190" Padding="4,3" ToolTip="Meno pacienta: na anonymizáciu pred odoslaním do AI a na názov súboru (Priezvisko_Meno.docx)" LostFocus="TxtPatient_LostFocus" TextChanged="TxtPatient_TextChanged"/>
                             <TextBlock x:Name="TxtOutName" FontSize="11" Foreground="{StaticResource Mut}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                         </StackPanel>
-                        <TextBlock Text="Šablóna" Foreground="{StaticResource Mut}" Margin="12,0,6,0"/>
-                        <ComboBox x:Name="CmbTemplate" Width="170" SelectionChanged="CmbTemplate_SelectionChanged" ToolTip="Časti výstupu (Nastavenia → Šablóny a slovník). Po zmene: ✨ Opraviť znova cez AI."/>
+                        <StackPanel Margin="12,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Šablóna" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="CmbTemplate" Width="170" SelectionChanged="CmbTemplate_SelectionChanged" ToolTip="Časti výstupu (Nastavenia → Šablóny a slovník). Po zmene: ✨ Opraviť znova cez AI."/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDictLink" FontSize="11" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="Diktát, z ktorého prepis vznikol · kliknutím ho ukážete v Diktovaní">
+                                <Hyperlink Click="DictLink_Click" TextDecorations="None"><Run x:Name="RunDictLink"/></Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>

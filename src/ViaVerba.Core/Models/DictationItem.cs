@@ -35,6 +35,9 @@ public class DictationItem : INotifyPropertyChanged
     public void AddHistory(string ev, string detail = "") => History.Add(new HistoryEntry { Event = ev, Detail = detail });
 
     public bool IsSelected { get => _isSelected; set { _isSelected = value; OnPropertyChanged(); } }
+    private string _transcriptState = string.Empty;
+    /// <summary>Stav prepisu tohto diktátu (stĺpec Prepis); neukladá sa, dopočíta sa z karty Prepis.</summary>
+    public string TranscriptState { get => _transcriptState; set { if (_transcriptState != value) { _transcriptState = value; OnPropertyChanged(); } } }
     public string FileName { get => _fileName; set { _fileName = value; OnPropertyChanged(); } }
     public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
     public string Priority { get => _priority; set { _priority = value; OnPropertyChanged(); } }

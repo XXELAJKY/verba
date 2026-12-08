@@ -435,3 +435,35 @@ public class PedalAndVersionTests
         Assert.Null(d.FindShortcut(";"));
     }
 }
+
+public class TranscriptLinkTests
+{
+    [Fact]
+    public void Find_ByIdThenFile_AndLabels()
+    {
+        var a = new TranscriptJob { DictationId = "d1", WavPath = "/x/Dict_1.wav", DictationFile = "Dict_1.wav", Status = TranscriptStatus.Review, CreatedAt = DateTime.Now.AddMinutes(-5),
+            Result = new AiCorrectionResult { Changes = { new AiChange { Original = "a", Corrected = "b" } } } };
+        var b = new TranscriptJob { WavPath = "/y/Old.wav", DictationFile = "Old.wav", Status = TranscriptStatus.Done };
+        var l = new TranscriptLinks(new[] { a, b });
+        Assert.Same(a, l.Find("d1", "iny.wav"));
+        Assert.Same(a, l.Find(null, "Dict_1.wav"));
+        Assert.Same(b, l.Find("nove-id", "Old.wav"));
+        Assert.Null(l.Find("zz", "nic.wav"));
+        Assert.Equal("✨ Na kontrolu (1)", TranscriptLinks.StateLabel(a));
+        Assert.Equal("✓ Hotový", TranscriptLinks.StateLabel(b));
+        Assert.Equal((1, 0, 1, 0), TranscriptLinks.Counts(new[] { a, b }));
+    }
+
+    [Fact]
+    public void Locate_FolderAndSubfolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vv-loc");
+        var s = new ViaVerba.Models.AppSettings { MainDictationPath = root, FolderAPath = Path.Combine(root, "A"), ArchivePath = Path.Combine(root, "Archiv") };
+        Assert.Equal(("folderA", (string?)null), TranscriptLinks.Locate(s, Path.Combine(root, "A", "x.wav"))!.Value);
+        var sub = TranscriptLinks.Locate(s, Path.Combine(root, "A", "Autor Test", "x.wav"))!.Value;
+        Assert.Equal("folderA", sub.Key); Assert.EndsWith("Autor Test", sub.SubDir);
+        Assert.Equal("archive", TranscriptLinks.Locate(s, Path.Combine(root, "Archiv", "2026-12", "x.wav"))!.Value.Key);
+        Assert.Equal("work", TranscriptLinks.Locate(s, Path.Combine(root, "Rozpracovane", "x.wav"))!.Value.Key);
+        Assert.Null(TranscriptLinks.Locate(s, "/inde/x.wav"));
+    }
+}

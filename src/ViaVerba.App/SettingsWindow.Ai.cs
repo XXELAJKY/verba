@@ -124,6 +124,15 @@ public partial class SettingsWindow
         h.Children.Add(Head("Diktovanie s AI"));
         h.Children.Add(Note("Druh diktátu aj službu volíte šípkou ▾ pri tlačidle Nový diktát: Diktát + AI (prepis po ukončení: Azure, Whisper API alebo Whisper v PC, s opravou Claude alebo bez) a Diktát → AI (živý prepis: Azure Speech v reálnom čase alebo Whisper v PC po úsekoch). Ak sa v nahrávke prepisovalo alebo vkladalo, po ukončení sa prepis urobí znova zo súboru."));
 
+        // --- prepojenie ---
+        h.Children.Add(Head("Prepojenie Diktovania a Prepisu"));
+        h.Children.Add(Note("Každý prepis je spojený so svojím diktátom: v zozname diktátov je stĺpec Prepis (kliknutím otvoríte prepis), v karte Prepis odkaz 📁 Diktát (kliknutím ukážete diktát), v strome uzol ✨ Prepisy s počtami."));
+        Check(h, "Diktáty v „Na prepis“ prepísať cez AI automaticky (zvolenou službou z pásu AI)", ai.AutoTranscribePrepis, v => ai.AutoTranscribePrepis = v);
+        h.Children.Add(Note("Vypnuté: diktáty v Na prepis ostanú pre pisárku vo Via.Scripta. Zapnuté: Via.Verba ich prepíše sama (pri Ukončiť diktát, Hotové aj pri presune do Na prepis) a výsledok čaká v karte Prepis."));
+        var moves = new[] { AfterTranscriptMove.None, AfterTranscriptMove.Finished, AfterTranscriptMove.Archive };
+        Combo(h, "Po Hotové prepise diktát", new[] { "nechať v jeho priečinku (stav Prepísané)", "presunúť do Hotové", "presunúť do Archívu" },
+            Array.IndexOf(moves, ai.AfterDoneMove), i => ai.AfterDoneMove = moves[Math.Max(0, i)]);
+
         // --- GDPR ---
         h.Children.Add(Head("GDPR"));
         Check(h, "Anonymizovať pred odoslaním do cloudu (meno pacienta, rodné čísla)", ai.Anonymize, v => ai.Anonymize = v);

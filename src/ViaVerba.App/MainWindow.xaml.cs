@@ -155,6 +155,7 @@ public partial class MainWindow : Window
             }
             _tree.Add(n);
         }
+        if (_ai != null) _tree.Add(BuildAiNode(expanded));
         RefreshCounts();
         if (selKey != null) SelectNode(selKey, selDir);
     }
@@ -163,6 +164,7 @@ public partial class MainWindow : Window
     {
         foreach (var r in _tree)
         {
+            if (IsAiNode(r)) continue;
             r.Count = _storage.Count(r.Dir, r.Key == "archive");
             foreach (var c in r.Children) c.Count = _storage.Count(c.Dir, r.Key == "archive");
             if (r.Key == "work") r.Visible = IsRecording || r.Count > 0;
@@ -172,6 +174,7 @@ public partial class MainWindow : Window
         SegFons.Visibility = fv; MiFons.Visibility = fv;
         UpdateFinishButton();
         TxtStAuthor.Text = "Autor: " + S.DefaultAuthor;
+        UpdateAiNodeCounts();
 
     }
 
@@ -388,6 +391,7 @@ public partial class MainWindow : Window
     private void TvFolders_SelectedItemChanged(object s, RoutedPropertyChangedEventArgs<object> e)
     {
         if (!_ready || e.NewValue is not FolderNode n || n == _node) return;
+        if (IsAiNode(n)) { OpenAiNode(n); return; }
         if (IsRecording && n.Key != "work")
         {
             Msg("Najprv ukončite diktát (■ Ukončiť diktát) alebo ho pozastavte a ukončite.");
@@ -401,7 +405,7 @@ public partial class MainWindow : Window
 
     private void TvFolders_PreviewMouseRightButtonDown(object s, MouseButtonEventArgs e)
     {
-        if (NodeFrom(e.OriginalSource) is { } n && !IsRecording) n.IsSelected = true;
+        if (NodeFrom(e.OriginalSource) is { } n && !IsRecording && !IsAiNode(n)) n.IsSelected = true;
     }
 
     private static FolderNode? NodeFrom(object src)
@@ -426,7 +430,7 @@ public partial class MainWindow : Window
 
     private void TreeNewSub_Click(object s, RoutedEventArgs e)
     {
-        if (_node == null || _node.Key is "work" or "trash" or "archive") { Msg("Podpriečinok sa dá vytvoriť v A, B, Na prepis a Hotové."); return; }
+        if (_node == null || _node.Key is "work" or "trash" or "archive" or "fons" || IsAiNode(_node)) { Msg("Podpriečinok sa dá vytvoriť v A, B, Na prepis a Hotové."); return; }
         var name = Prompt("Nový podpriečinok", $"Názov podpriečinka v {TitleOf(_node.Key)} (napr. meno autora):");
         if (string.IsNullOrWhiteSpace(name)) return;
         if (name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0) { Msg("Názov obsahuje nepovolené znaky."); return; }
@@ -486,13 +490,13 @@ public partial class MainWindow : Window
     private void TvFolders_DragOver(object s, DragEventArgs e)
     {
         var n = NodeFrom(e.OriginalSource);
-        e.Effects = n != null && n.Key != "work" && e.Data.GetDataPresent("ViaVerbaItems") ? DragDropEffects.Move : DragDropEffects.None;
+        e.Effects = n != null && n.Key != "work" && !IsAiNode(n) && e.Data.GetDataPresent("ViaVerbaItems") ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void TvFolders_Drop(object s, DragEventArgs e)
     {
-        if (NodeFrom(e.OriginalSource) is not { } n || n.Key == "work" || e.Data.GetData("ViaVerbaItems") is not List<DictationItem> list) return;
+        if (NodeFrom(e.OriginalSource) is not { } n || n.Key == "work" || IsAiNode(n) || e.Data.GetData("ViaVerbaItems") is not List<DictationItem> list) return;
         _audio.StopAll();
         if (n.Key == "fons") { if (S.FonsEnabled) SendToFons(list); return; }
         int ok = 0;
@@ -507,6 +511,7 @@ public partial class MainWindow : Window
             catch (Exception ex) { Msg(ex.Message); }
         }
         LoadFolder(); Flash(n.Key, n.Dir);
+        if (n.Key == "prepis") AutoTranscribe(list);
         Msg($"Presunuté do {(n.IsRoot ? TitleOf(n.Key) : TitleOf(n.Key) + " › " + n.Title)}: {ok}");
     }
 
@@ -575,6 +580,7 @@ public partial class MainWindow : Window
         ChkAll.IsChecked = false;
         BtnRestore.Visibility = _node.Key == "trash" ? Visibility.Visible : Visibility.Collapsed;
         RefreshCounts();
+        ApplyLinks();
         var keep = keepPath == null ? null : _items.FirstOrDefault(i => string.Equals(i.FullWavPath, keepPath, StringComparison.OrdinalIgnoreCase));
         if (keep != null) { DgList.SelectedItem = keep; DgList.ScrollIntoView(keep); BindDetail(keep); } else BindDetail(null);
     }
@@ -725,6 +731,7 @@ public partial class MainWindow : Window
         Msg(target == "fons" ? $"Odoslané do NIS FONS: {it.FileName} (záloha v Archíve)" : $"Uložené do {TitleOf(target)}: {it.FileName}");
         _mini?.Note(target == "fons" ? "✓ Odoslané do NIS FONS" : $"✓ Uložené: {TitleOf(target)}");
         StartAiAfterFinish(it, mode, liveText, editedInside);
+        if (target == "prepis" && mode == Ai.DictationMode.Classic) AutoTranscribe(new[] { it });
     }
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
@@ -826,8 +833,9 @@ public partial class MainWindow : Window
         if (_folderKey == "prepis") { Msg("Diktát už je v priečinku na prepis."); return; }
         _audio.StopAll();
         if (IsRecording || _folderKey == "work") { Msg("Najprv ukončite diktát."); return; }
-        foreach (var it in list) { it.AddHistory("Odovzdané do prepisu", "Via.Scripta"); _storage.MoveItemToFolder(it, "prepis"); }
+        foreach (var it in list) { it.AddHistory("Odovzdané do prepisu", S.Ai.AutoTranscribePrepis ? "prepis cez AI" : "Via.Scripta"); _storage.MoveItemToFolder(it, "prepis"); }
         LoadFolder(); Flash("prepis"); Msg($"Odovzdané Na prepis: {list.Count}");
+        AutoTranscribe(list);
     }
 
     private void BtnFinished_Click(object s, RoutedEventArgs e)
@@ -840,6 +848,7 @@ public partial class MainWindow : Window
         string target = "finished";
         foreach (var it in list) target = _storage.Finish(it);
         LoadFolder(); Flash(target);
+        if (target == "prepis") AutoTranscribe(list);
         Msg(target switch { "fons" => $"Odoslané do NIS FONS: {list.Count} (záloha v Archíve)", "prepis" => $"Odovzdané Na prepis: {list.Count}", _ => $"Presunuté do Hotových: {list.Count}" });
     }
 
