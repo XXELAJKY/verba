@@ -252,6 +252,34 @@ body.minimode .mplay{display:block}
 .nmenu button b{display:block}.nmenu button[data-m=live] b,.nmenu button[data-m=ai] b{color:#6b3fa0}
 .nmenu small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .nfoot{border-top:1px solid var(--line);margin-top:4px;padding:6px 10px;font-size:11.5px;color:var(--mut)}
+.pv{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr) 300px;border-bottom:1px solid var(--line)}
+.pv[hidden]{display:none}
+.win.prep>.tool,.win.prep>.play,.win.prep>.body,.win.prep>.info{display:none}
+.pvq{border-right:1px solid var(--line);background:var(--bar);overflow:auto}
+.pvq .qi{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px}.pvq .qi:hover{background:var(--soft)}.pvq .qi.on{background:var(--soft);box-shadow:inset 3px 0 var(--brand)}
+.pvq .qi b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.pvhint{font-size:11px;color:var(--mut);padding:10px}
+.pvm{display:flex;flex-direction:column;min-width:0;padding:8px 12px;gap:6px;overflow:hidden}
+.pvhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px}
+.pvplay{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--bar);font-size:12px}
+.pvplay .sm2{width:30px;height:30px}.pvplay input[type=range]{flex:1;min-width:120px}
+.rtb{display:flex;gap:2px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px;background:#fff}
+.rtb button{border:1px solid transparent;background:none;border-radius:5px;padding:3px 7px;cursor:pointer;font:inherit;min-width:26px}.rtb button:hover{background:var(--soft);border-color:var(--line)}
+.rtb select{font:inherit;padding:2px}.rtb i{width:1px;height:20px;background:var(--line);margin:0 4px}
+.rtb .clr{position:relative;padding:3px 7px;cursor:pointer;font-weight:700;color:#c62828}.rtb .clr.hl{color:#e2c400}.rtb .clr input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.findbar{display:flex;gap:6px;align-items:center}.findbar[hidden]{display:none}
+.pvbody{flex:1;max-height:none;min-height:0}
+.pvbody h2{font-size:16px;margin:10px 0 4px}.pvbody table{border-collapse:collapse;margin:6px 0}.pvbody td,.pvbody th{border:1px solid #b8c4cf;padding:3px 8px;min-width:60px}
+.pvbody .sec.playing{background:#e7f4f6;box-shadow:-6px 0 0 #e7f4f6,6px 0 0 #e7f4f6;border-radius:3px}
+.pvbody mark.fld,.nn mark.fld{background:#fff59d;border-bottom:1px dashed #b38f00;cursor:pointer}
+.pvfoot{display:flex;gap:6px;align-items:center}
+.pvr{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.rtabs{display:flex;border-bottom:1px solid var(--line)}.rt{flex:1;border:0;background:none;padding:9px 4px;cursor:pointer;font:inherit;font-size:12px;border-bottom:3px solid transparent}.rt[aria-selected=true]{border-bottom-color:var(--brand);font-weight:600}
+.rp2{padding:8px;overflow:auto;flex:1}.rp2[hidden]{display:none}
+.nn{border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin-bottom:6px;font-size:12px}
+.nn .nt{display:flex;gap:6px;align-items:center}.nn .nt b{flex:1}.nn .mod{font-size:10.5px;background:var(--soft);border-radius:8px;padding:0 6px;color:var(--brand);font-weight:700}
+.nn .prev{color:var(--mut);margin-top:4px;line-height:1.4}
+.secn{display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}.secn:hover{background:var(--soft)}
 </style>
 </head>
 <body>
@@ -269,7 +297,8 @@ body.minimode .mplay{display:block}
     <select aria-label="Jazyk" title="Prototyp · ukážkové dáta"><option>SK</option><option>EN</option></select>
   </div>
   <div class="apptabs" role="tablist" aria-label="Karty aplikácie">
-    <button class="at" role="tab" aria-selected="true">Diktovanie</button>
+    <button class="at" role="tab" aria-selected="true" data-v="dikt">Diktovanie</button>
+    <button class="at" role="tab" aria-selected="false" data-v="prep">Prepis</button>
     <button class="at" role="tab" data-x="O programe">O programe</button>
     <span class="kb">Ctrl+Alt+F1 nový/nahrať · F2 stop · F3 ukončiť diktát · F4 značka</span>
   </div>
@@ -368,6 +397,74 @@ body.minimode .mplay{display:block}
   </div>
 
   <div class="info" id="info">Informácie: vyberte diktát v zozname.</div>
+  <div class="pv" id="prepisView" hidden>
+    <aside class="pvq">
+      <div class="ph">Prepisy na kontrolu</div>
+      <div id="pvList"></div>
+      <div class="pvhint">Dvojklik na prepis v strome alebo ✨ Prepis ho otvorí tu.</div>
+    </aside>
+    <section class="pvm">
+      <div class="pvhead">
+        <b id="edTitle">Editor prepisu</b>
+        <span>Pacient: <b>Ján Ukážka</b> <span style="color:var(--mut)">(fiktívny)</span></span>
+        <label>Šablóna <select id="edTpl"></select></label>
+        <span id="edSvc" class="pill"></span>
+      </div>
+      <div class="pvplay" role="group" aria-label="Prehrávanie nahrávky">
+        <button class="pb sm2" id="ppStart" title="Na začiatok">⏮</button>
+        <button class="pb sm2" id="ppRew" title="Späť 3 s (pedál vľavo)">◀◀</button>
+        <button class="pb sm2 main" id="ppPlay" title="Prehrať / pauza (pedál stred, F9)">▶</button>
+        <button class="pb sm2" id="ppFf" title="Vpred 3 s (pedál vpravo)">▶▶</button>
+        <input type="range" id="ppSeek" min="0" max="120" value="0" step="0.1" aria-label="Pozícia v nahrávke">
+        <span class="mono" id="ppTime">00:00 / 02:00</span>
+        <select id="ppSpeed" title="Rýchlosť"><option>0,8×</option><option selected>1,0×</option><option>1,2×</option><option>1,5×</option></select>
+        <label title="Po pauze sa vráti o 2 s, aby ste nestratili slovo"><input type="checkbox" checked> ↺ 2 s</label>
+        <label title="Zvýrazňuje časť textu, ktorá sa práve prehráva"><input type="checkbox" id="ppFollow" checked> sledovať text</label>
+        <span class="pill" title="Kde hrá zvuk">🎙 Diktafón</span>
+        <span class="pill" title="Pedál Olympus RS-28/31 a tlačidlá mikrofónu ovládajú prehrávanie aj tu">🦶 pedál</span>
+      </div>
+      <div class="rtb" role="toolbar" aria-label="Formátovanie textu">
+        <button data-c="undo" title="Späť (Ctrl+Z)">↶</button><button data-c="redo" title="Znova (Ctrl+Y)">↷</button><i></i>
+        <select id="edStyle" title="Štýl odseku"><option value="p">Normálny</option><option value="h2">Nadpis 1</option><option value="h3">Nadpis 2</option></select>
+        <select id="edFont" title="Písmo"><option>Segoe UI</option><option>Calibri</option><option>Arial</option><option>Times New Roman</option></select>
+        <select id="edSize" title="Veľkosť"><option value="2">10</option><option value="3" selected>12</option><option value="4">14</option><option value="5">18</option></select><i></i>
+        <button data-c="bold" title="Tučné (Ctrl+B)"><b>B</b></button><button data-c="italic" title="Kurzíva (Ctrl+I)"><i style="font-style:italic">I</i></button><button data-c="underline" title="Podčiarknuté (Ctrl+U)"><u>U</u></button><button data-c="strikeThrough" title="Prečiarknuté"><s>S</s></button>
+        <button data-c="superscript" title="Horný index (cm³)">x²</button><button data-c="subscript" title="Dolný index">x₂</button>
+        <label class="clr" title="Farba písma">A<input type="color" id="edColor" value="#c62828"></label><label class="clr hl" title="Zvýraznenie">▮<input type="color" id="edHl" value="#fff59d"></label><i></i>
+        <button data-c="justifyLeft" title="Vľavo">⯇</button><button data-c="justifyCenter" title="Na stred">≡</button><button data-c="justifyRight" title="Vpravo">⯈</button><button data-c="justifyFull" title="Do bloku">☰</button><i></i>
+        <button data-c="insertUnorderedList" title="Odrážky">•≡</button><button data-c="insertOrderedList" title="Číslovanie">1≡</button><button data-c="outdent" title="Zmenšiť odsadenie">⇤</button><button data-c="indent" title="Zväčšiť odsadenie">⇥</button><i></i>
+        <button id="edTable" title="Vložiť tabuľku (napr. merania)">▦ Tabuľka</button>
+        <button id="edSym" title="Symboly: ± × ° µ ≥ ≤ → ³">Ω</button>
+        <button id="edFindBtn" title="Hľadať a nahradiť (Ctrl+H)">🔍</button>
+        <button data-c="removeFormat" title="Vymazať formátovanie">⌫ formát</button>
+        <label title="Kontrola pravopisu"><input type="checkbox" id="edSpell" checked> ABC✓</label>
+        <select id="edZoom" title="Lupa"><option value="0.9">90 %</option><option value="1" selected>100 %</option><option value="1.2">120 %</option></select>
+      </div>
+      <div class="findbar" id="findBar" hidden><input id="fFind" placeholder="Hľadať"><input id="fRepl" placeholder="Nahradiť"><button class="btn" id="fNext">Nájsť</button><button class="btn" id="fAll">Nahradiť všetko</button><span id="fInfo" style="color:var(--mut);font-size:12px"></span><button class="btn" id="fClose">✕</button></div>
+      <div class="anon" id="edAnon">🛡 Anonymizácia: meno → [PACIENT], rodné číslo → [RČ_1]. Do cloudu nešli osobné údaje.</div>
+      <div class="edbody pvbody" id="edBody" contenteditable="true" spellcheck="true"></div>
+      <div class="pvfoot">
+        <button class="btn" id="edNis" style="border-color:#2f5d8a;color:#2f5d8a;font-weight:600" title="Vloží text do NIS tam, kde je kurzor">⇥ Do NIS</button>
+        <button class="btn" id="edRtf">Export RTF</button><button class="btn" id="edDoc">Export Word</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="edDraft" title="03_Rozpracovane">Uložiť rozpracované</button>
+        <button class="btn pri" id="edDone" title="02_Hotove_Prepisy">✓ Hotové</button>
+      </div>
+    </section>
+    <aside class="pvr">
+      <div class="rtabs" role="tablist"><button class="rt" data-r="r1" aria-selected="true">Opravy AI <span class="pill" id="edCnt"></span></button><button class="rt" data-r="r2" aria-selected="false">Normálne nálezy</button><button class="rt" data-r="r3" aria-selected="false">Časti</button></div>
+      <div class="rp2" id="r1">
+        <div class="chgl" id="edChanges"></div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="edAll">Prijať všetko</button><button class="btn" id="edNone">Zamietnuť všetko</button><button class="btn" id="edAgain">✨ Opraviť znova</button></div>
+      </div>
+      <div class="rp2" id="r2" hidden>
+        <div style="display:flex;gap:6px;margin-bottom:6px"><select id="nnMod"><option value="">Všetky</option><option>RTG</option><option>CT</option><option>MR</option><option>USG</option></select><input id="nnQ" placeholder="hľadať nález" style="flex:1"></div>
+        <div id="nnList"></div>
+        <div class="plan">Klik = náhľad, <b>Vložiť</b> = na miesto kurzora. Žlté [polia] doplníte; Tab skočí na ďalšie. Nálezy spravujete v Nastaveniach → Šablóny a slovník.</div>
+      </div>
+      <div class="rp2" id="r3" hidden><div id="secNav"></div><div class="plan">Klik na časť presunie kurzor do nej; ▶ prehrá jej úsek nahrávky.</div></div>
+    </aside>
+  </div>
   <div class="status" role="status">
     <span>AMB-PC01\pisarka</span>
     <span><span class="dot"></span><b>Diktovanie</b></span>
@@ -458,6 +555,9 @@ body.minimode .mplay{display:block}
       <h4 style="margin:14px 0 6px">Slovník pre Claude</h4>
       <table class="svc" style="width:100%;border-collapse:collapse"><thead><tr><th>Výraz v diktáte</th><th>Správne / vysvetlenie</th><th></th></tr></thead><tbody id="dictRows"></tbody></table>
       <div class="row" style="margin-top:6px"><input id="dA" placeholder="napr. murphy"><input id="dB" placeholder="napr. Murphyho znak"><button class="btn" id="dAdd">Pridať</button></div>
+      <h4 style="margin:14px 0 6px">Normálne nálezy (predvolené texty)</h4>
+      <table class="svc" style="width:100%;border-collapse:collapse"><thead><tr><th>Modalita</th><th>Názov</th><th>Text (žlté [polia] sa dopĺňajú)</th></tr></thead><tbody id="normRows"></tbody></table>
+      <div class="row" style="margin-top:6px"><button class="btn" onclick="toast('Ukážka: nový normálny nález (modalita, názov, text s [poliami]).')">+ Nový nález</button><span style="color:var(--mut);font-size:12px">Spoločné pre pracovisko alebo len pre autora</span></div>
       <h4 style="margin:14px 0 6px">Naučené z vašich opráv <span class="pill" id="learnCnt"></span></h4>
       <div id="learnRows" style="font-size:12px"></div>
       <div class="row"><label></label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Učiť sa z mojich opráv po AI (len návrhy, vždy so schválením)</label></div>
@@ -521,46 +621,6 @@ body.minimode .mplay{display:block}
       <div style="font-size:11px;color:var(--mut);padding:8px 14px">Dekóder DSS/DS2 nie je súčasťou programu; ak sa pridá do priečinka tools, platí jeho vlastná licencia. Texty licencií sú v priečinku licenses pri programe.</div></div>
   </div>
   <div class="df"><button class="btn pri" data-close>Zavrieť</button></div>
-</dialog>
-<dialog id="dEd" style="width:min(1180px,97vw)">
-  <div class="dh" id="edTitle">Editor prepisu</div>
-  <div class="db">
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;margin-bottom:6px">
-      <span>Pacient: <b>Ján Ukážka</b> <span style="color:var(--mut)">(fiktívny)</span></span>
-      <label>Šablóna <select id="edTpl"></select></label>
-      <span id="edSvc" class="pill"></span>
-      <button class="btn" id="edPlay" title="Prehrať nahrávku (ukážka)">▶ Nahrávka</button>
-      <span style="margin-left:auto;color:var(--mut)">Ukladá sa ako RTF · export do Wordu</span>
-    </div>
-    <div class="anon" id="edAnon">🛡 Anonymizácia pred odoslaním do AI: meno pacienta → [PACIENT], rodné číslo → [RČ_1]. Po návrate z AI sa vrátili späť. Do cloudu nešli osobné údaje.</div>
-    <div class="ed">
-      <div>
-        <div class="edtb">
-          <button data-c="bold" title="Tučné"><b>B</b></button><button data-c="italic" title="Kurzíva"><i>I</i></button><button data-c="underline" title="Podčiarknuté"><u>U</u></button>
-          <button data-c="h3" title="Nadpis časti">Nadpis</button><button data-c="insertUnorderedList" title="Odrážky">• Zoznam</button>
-          <select id="edFont" title="Písmo"><option>Segoe UI</option><option>Calibri</option><option>Times New Roman</option></select>
-          <span style="margin-left:auto;font-size:11px;color:var(--mut)">Fialovo = zmena od AI</span>
-        </div>
-        <div class="edbody" id="edBody" contenteditable="true" spellcheck="false"></div>
-      </div>
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>Návrh opráv AI</b><span class="pill" id="edCnt"></span></div>
-        <div class="chgl" id="edChanges"></div>
-        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn" id="edAll">Prijať všetko</button><button class="btn" id="edNone">Zamietnuť všetko</button>
-          <button class="btn" id="edAgain" title="Poslať aktuálny text znova na opravu">✨ Opraviť znova</button>
-        </div>
-        <div class="plan">Samoučenie: keď po AI text ešte opravíte, Via.Verba si opakované opravy všimne a navrhne ich do slovníka. Do slovníka sa nič nepridá bez vášho schválenia.</div>
-      </div>
-    </div>
-  </div>
-  <div class="df">
-    <button class="btn" id="edNis" title="Vloží text do NIS tam, kde je kurzor" style="border-color:#2f5d8a;color:#2f5d8a;font-weight:600">⇥ Do NIS</button><button class="btn" id="edRtf">Export RTF</button><button class="btn" id="edDoc">Export Word</button>
-    <span style="flex:1"></span>
-    <button class="btn" id="edDraft" title="03_Rozpracovane">Uložiť rozpracované</button>
-    <button class="btn pri" id="edDone" title="02_Hotove_Prepisy">✓ Hotové</button>
-    <button class="btn" data-close>Zavrieť</button>
-  </div>
 </dialog>
 
 <dialog id="dBatch" style="width:min(900px,96vw)">
@@ -861,15 +921,14 @@ $$('.edtb button').forEach(b=>b.onmousedown=e=>{e.preventDefault();const c=b.dat
 $('#edAll').onclick=()=>{$('#edChanges').querySelectorAll('input').forEach(c=>{c.checked=true;c.onchange()})};
 $('#edNone').onclick=()=>{$('#edChanges').querySelectorAll('input').forEach(c=>{c.checked=false;c.onchange()})};
 $('#edAgain').onclick=()=>toast('Ukážka: aktuálny text sa pošle znova na opravu (anonymizovane).');
-$('#edPlay').onclick=()=>toast('Ukážka: prehrá sa pôvodná nahrávka (v programe aj od miesta kurzora).');
 $('#edBody').addEventListener('input',()=>edDirty=true);
-function learnFromEdits(){if(!edDirty)return null;const a=edInit.split(/\s+/),b=$('#edBody').innerText.split(/\s+/);for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i]){LEARN.unshift({o:a[i],c:b[i],n:1});renderLearn();return a[i]+' → '+b[i]}return null}
+function learnFromEdits(){if(!edDirty)return null;const a=edInit.split(/\s+/),b=$('#edBody').innerText.split(/\s+/);if(a.length!==b.length)return null;for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i]){LEARN.unshift({o:a[i],c:b[i],n:1});renderLearn();return a[i]+' → '+b[i]}return null}
 function saveEd(done){const l=learnFromEdits();if(edItem){edItem.f=done?'PH':'PR';edItem.s=done?'Hotový prepis':'Rozpracovaný';edItem.n=done?'Ukazka_Jan.docx':'Ukazka_Jan.rtf';edItem.h.push(done?'Uložené do 02_Hotove_Prepisy':'Uložené do 03_Rozpracovane')}
- $('#dEd').close();folder=done?'PH':'PR';flashK=folder;sel=edItem;render();toast((done?'Hotové: 02_Hotove_Prepisy\\Ukazka_Jan.docx':'Uložené do 03_Rozpracovane')+(l?' · zaznamenaná oprava „'+l+'“ – návrh do slovníka':''))}
+ pvQueue();folder=done?'PH':'PR';flashK=folder;sel=edItem;render();toast((done?'Hotové: 02_Hotove_Prepisy\\Ukazka_Jan.docx':'Uložené do 03_Rozpracovane')+(l?' · zaznamenaná oprava „'+l+'“ – návrh do slovníka':''))}
 $('#edDraft').onclick=()=>saveEd(false);$('#edDone').onclick=()=>saveEd(true);
 $('#edRtf').onclick=()=>toast('Ukážka: v programe sa uloží Ukazka_Jan.rtf (otvorí sa vo Worde aj WordPade).');
 $('#edDoc').onclick=()=>toast('Ukážka: v programe sa uloží Ukazka_Jan.docx (Word).');
-$$('#dEd [data-close]').forEach(b=>b.onclick=()=>$('#dEd').close());
+
 
 // davka
 let bIv=null;
@@ -919,7 +978,7 @@ $('#nisGo').onmousedown=e=>e.preventDefault();$('#nisBack').onmousedown=e=>e.pre
 $('#nisGo').onclick=nisGo;$('#nisBack').onclick=()=>{nisI=Math.max(0,nisI-1);nisUpd()};
 ['nisMode','nisHead','nisTab','nisHow'].forEach(id=>$('#'+id).onchange=nisUpd);
 document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.key==='v'||e.key==='V')&&$('#nisBar').classList.contains('on')){e.preventDefault();nisGo()}});
-function nisStart(){nisParts=nisCollect();nisI=0;nisLast=null;$('#dEd').close();$$('#nisDesk textarea').forEach(t=>t.value='');$('#nisDesk').classList.add('on');$('#nisBar').classList.add('on');nisUpd()}
+function nisStart(){nisParts=nisCollect();nisI=0;nisLast=null;$$('#nisDesk textarea').forEach(t=>t.value='');$('#nisDesk').classList.add('on');$('#nisBar').classList.add('on');nisUpd()}
 $('#nisDone').onclick=()=>{$('#nisDesk').classList.remove('on');$('#nisBar').classList.remove('on');if(edItem){edItem.h.push('Odovzdané do NIS');edItem.s='Odovzdané do NIS'}render();toast('Text odovzdaný do NIS. Zapísané do histórie prepisu.')};
 $('#edNis').onclick=nisStart;
 
@@ -931,6 +990,61 @@ $('#tNewArr').onclick=e=>{e.stopPropagation();const m=$('#newMenu');m.hidden=!m.
 $$('#newMenu button').forEach(b=>b.onclick=e=>{e.stopPropagation();setNewMode(b.dataset.m);$('#newMenu').hidden=true;
  toast({klas:'Diktát: klasicky, ako doteraz.',live:'Diktát + prepis AI: text uvidíte počas diktovania, po ukončení ho opraví Claude.',ai:'Diktát, prepis AI po ukončení.'}[b.dataset.m])});
 document.addEventListener('click',()=>{$('#newMenu').hidden=true});
+// ======== Prepis ako druha karta aplikacie (rich editor, prehravanie, normalne nalezy) ========
+const NORM=[
+ {m:'RTG',n:'RTG hrudníka PA – norma',t:'Pľúcny parenchým bez ložiskových a infiltratívnych zmien. Hily nerozšírené, štruktúrne. Bránica hladká, kostofrenické uhly voľné. Srdcový tieň nerozšírený. Záver: RTG hrudníka bez patologického nálezu.'},
+ {m:'RTG',n:'RTG – fraktúra bez dislokácie',t:'Fraktúra [kosť] [strana] bez dislokácie úlomkov, kĺbne plochy hladké. Záver: Fraktúra [kosť] [strana] bez dislokácie.'},
+ {m:'CT',n:'CT mozgu natívne – norma',t:'Mozgový parenchým primeranej denzity, bez ložiskových zmien a bez známok krvácania. Komorový systém nerozšírený, stredočiarové štruktúry nedislokované. Záver: CT mozgu bez akútnej patológie.'},
+ {m:'USG',n:'USG brucha – norma',t:'Pečeň primeranej veľkosti, homogénnej echoštruktúry. Žlčník bez konkrementov, stena nezhrubnutá. Pankreas, slezina a obličky bez patologického nálezu. Záver: USG brucha v norme.'},
+ {m:'MR',n:'MR kolena – menisky intaktné',t:'Mediálny aj laterálny meniskus bez známok ruptúry. Skrížené a kolaterálne väzy intaktné. Výpotok [veľkosť]. Záver: MR kolena bez lézie meniskov.'}];
+let pvPos=0,pvIv=null,pvSel=null;
+function showView(v){const p=v==='prep';$('#win').classList.toggle('prep',p);$('#prepisView').hidden=!p;$$('.at[data-v]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(p)pvQueue();else{pvStop()}}
+$$('.at[data-v]').forEach(b=>b.onclick=()=>showView(b.dataset.v));
+function pvQueue(){const list=items.filter(i=>i.tx);$('#pvList').innerHTML=list.length?'':'<div class="pvhint">Zatiaľ žiadne prepisy. Diktujte cez ● Diktát + AI alebo vyberte nahrávku a ✨ Prepis.</div>';
+ list.forEach(i=>{const d=document.createElement('div');d.className='qi'+(i===edItem?' on':'');d.innerHTML='<b>'+esc(i.n)+'</b>'+esc(i.a)+'<br><span style="color:var(--mut)">'+esc(i.s)+'</span>';d.onclick=()=>openEditor(i);$('#pvList').appendChild(d)})}
+openEditor=function(it){edItem=it;fillTpl();$('#edTpl').value=it.tx?it.tx.tpl:0;$('#edTitle').textContent=it.n;$('#edSvc').textContent=comboName(it.tx?it.tx.svc:'azure+claude')+' · Claude Opus 5.5';edRender();pvMarkSecs();pvSecNav();pvPos=0;pvUpd();showView('prep')};
+const _edRender=edRender;edRender=function(){_edRender();pvMarkSecs();pvSecNav()};
+function pvMarkSecs(){let k=0;$('#edBody').querySelectorAll('p').forEach(p=>{p.classList.add('sec');p.dataset.k=k++})}
+function pvSecNav(){const n=$('#secNav');if(!n)return;n.innerHTML='';$('#edBody').querySelectorAll('h3').forEach((h,i)=>{const d=document.createElement('div');d.className='secn';d.innerHTML='<span style="flex:1">'+esc(h.innerText)+'</span><button class="btn" title="Prehrať úsek">▶</button>';
+ d.onclick=e=>{if(e.target.tagName==='BUTTON'){const n2=$('#edBody').querySelectorAll('p.sec').length;pvPos=(edItem?edItem.d:120)*i/Math.max(1,n2);pvPlay();return}const p=h.nextElementSibling;placeCaret(p||h)};n.appendChild(d)})}
+function placeCaret(el){el.scrollIntoView({block:'center'});const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);$('#edBody').focus()}
+// prehravanie
+function pvUpd(){const d=edItem?edItem.d:120;$('#ppSeek').max=d;$('#ppSeek').value=pvPos;$('#ppTime').textContent=fmt(pvPos).slice(3)+' / '+fmt(d).slice(3);
+ const secs=[...$('#edBody').querySelectorAll('p.sec')];secs.forEach(p=>p.classList.remove('playing'));if($('#ppFollow').checked&&pvIv&&secs.length){secs[Math.min(secs.length-1,Math.floor(pvPos/d*secs.length))].classList.add('playing')}}
+function pvPlay(){if(pvIv)return;$('#ppPlay').textContent='❚❚';pvIv=setInterval(()=>{const d=edItem?edItem.d:120;pvPos=Math.min(d,pvPos+0.25);pvUpd();if(pvPos>=d)pvStop()},250)}
+function pvStop(){if(!pvIv)return;clearInterval(pvIv);pvIv=null;$('#ppPlay').textContent='▶';pvPos=Math.max(0,pvPos-2);pvUpd()}
+$('#ppPlay').onclick=()=>pvIv?pvStop():pvPlay();$('#ppRew').onclick=()=>{pvPos=Math.max(0,pvPos-3);pvUpd()};$('#ppFf').onclick=()=>{pvPos+=3;pvUpd()};$('#ppStart').onclick=()=>{pvPos=0;pvUpd()};
+$('#ppSeek').oninput=e=>{pvPos=+e.target.value;pvUpd()};
+document.addEventListener('keydown',e=>{if(!$('#prepisView').hidden&&e.key==='F9'){e.preventDefault();pvIv?pvStop():pvPlay()}});
+// rich editor
+let savedRange=null;$('#edBody').addEventListener('keyup',()=>{savedRange=getSelection().rangeCount?getSelection().getRangeAt(0).cloneRange():null});$('#edBody').addEventListener('mouseup',()=>{savedRange=getSelection().rangeCount?getSelection().getRangeAt(0).cloneRange():null});
+function restore(){$('#edBody').focus();if(savedRange){const s=getSelection();s.removeAllRanges();s.addRange(savedRange)}}
+$$('.rtb button[data-c]').forEach(b=>b.onmousedown=e=>{e.preventDefault();document.execCommand(b.dataset.c)});
+$('#edStyle').onchange=e=>{restore();document.execCommand('formatBlock',false,e.target.value)};
+$('#edFont').onchange=e=>{restore();document.execCommand('fontName',false,e.target.value)};
+$('#edSize').onchange=e=>{restore();document.execCommand('fontSize',false,e.target.value)};
+$('#edColor').oninput=e=>{restore();document.execCommand('foreColor',false,e.target.value)};
+$('#edHl').oninput=e=>{restore();document.execCommand('hiliteColor',false,e.target.value)};
+$('#edSpell').onchange=e=>$('#edBody').spellcheck=e.target.checked;
+$('#edZoom').onchange=e=>$('#edBody').style.fontSize=(14*+e.target.value)+'px';
+$('#edTable').onmousedown=e=>{e.preventDefault();restore();document.execCommand('insertHTML',false,'<table><tr><th>Lézia</th><th>Veľkosť (mm)</th><th>Predch. (mm)</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table><p></p>')};
+$('#edSym').onmousedown=e=>{e.preventDefault();const s=['±','×','°','µ','≥','≤','→','³','½'];const c=prompt?null:null;restore();document.execCommand('insertText',false,'±');toast('Ukážka: v programe sa otvorí ponuka symbolov ± × ° µ ≥ ≤ → ³.')};
+$('#edFindBtn').onclick=()=>{$('#findBar').hidden=false;$('#fFind').focus()};$('#fClose').onclick=()=>$('#findBar').hidden=true;
+$('#fNext').onclick=()=>{const ok=window.find&&window.find($('#fFind').value);$('#fInfo').textContent=ok?'':'Nenájdené'};
+$('#fAll').onclick=()=>{const f=$('#fFind').value;if(!f)return;let n=0;const w=document.createTreeWalker($('#edBody'),NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(t.nodeValue.includes(f)){n+=t.nodeValue.split(f).length-1;t.nodeValue=t.nodeValue.split(f).join($('#fRepl').value)}}$('#fInfo').textContent='Nahradené: '+n};
+document.addEventListener('keydown',e=>{if(!$('#prepisView').hidden&&e.ctrlKey&&(e.key==='h'||e.key==='H')){e.preventDefault();$('#edFindBtn').click()}});
+// normalne nalezy
+function nnRender(){const m=$('#nnMod').value,q=$('#nnQ').value.toLowerCase();$('#nnList').innerHTML='';
+ NORM.filter(x=>(!m||x.m===m)&&(!q||(x.n+x.t).toLowerCase().includes(q))).forEach(x=>{const d=document.createElement('div');d.className='nn';
+  d.innerHTML='<div class="nt"><span class="mod">'+x.m+'</span><b>'+esc(x.n)+'</b><button class="btn">Vložiť</button></div><div class="prev" hidden>'+esc(x.t).replace(/\[([^\]]+)\]/g,'<mark class="fld">[$1]</mark>')+'</div>';
+  d.querySelector('.nt b').onclick=()=>{const p=d.querySelector('.prev');p.hidden=!p.hidden};
+  d.querySelector('button').onmousedown=e=>{e.preventDefault();restore();document.execCommand('insertHTML',false,'&nbsp;'+esc(x.t).replace(/\[([^\]]+)\]/g,'<mark class="fld">[$1]</mark>')+' ');toast('Vložené: '+x.n+(x.t.includes('[')?' · doplňte žlté polia (Tab = ďalšie)':''))};
+  $('#nnList').appendChild(d)})}
+$('#normRows').innerHTML=NORM.map(x=>'<tr><td>'+x.m+'</td><td>'+esc(x.n)+'</td><td style="color:var(--mut)">'+esc(x.t.slice(0,90))+'…</td></tr>').join('');
+$('#nnMod').onchange=nnRender;$('#nnQ').oninput=nnRender;nnRender();
+$('#edBody').addEventListener('click',e=>{if(e.target.classList&&e.target.classList.contains('fld')){const r=document.createRange();r.selectNodeContents(e.target);const s=getSelection();s.removeAllRanges();s.addRange(r)}});
+$('#edBody').addEventListener('keydown',e=>{if(e.key==='Tab'){const ph=[...$('#edBody').querySelectorAll('mark.fld')].find(m=>m.textContent.startsWith('['));if(ph){e.preventDefault();const r=document.createRange();r.selectNodeContents(ph);const s=getSelection();s.removeAllRanges();s.addRange(r)}}});
+$$('.rt').forEach(b=>b.onclick=()=>{$$('.rt').forEach(x=>x.setAttribute('aria-selected',x===b));['r1','r2','r3'].forEach(r=>$('#'+r).hidden=r!==b.dataset.r)});
 renderKeys();renderDest();updFin();render();
 </script>
 </body>

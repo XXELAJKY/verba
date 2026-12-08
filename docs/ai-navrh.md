@@ -10,6 +10,12 @@ Druh diktátu sa vyberá v rozbaľovacej ponuke tlačidla Nový diktát; tlačid
    - **1a Dávka** – viac nahrávok naraz: služba/kombo, režim Hneď / Lacnejšie (Claude Message Batches), súbežnosť, odhad ceny, fronta prepis → anonymizácia → oprava → kontrola.
 3. **Priamo cez AI** – živý prepis počas diktovania (Azure Speech real-time, sk-SK, swedencentral); po ukončení oprava Claude nad hotovým textom rovnakým promptom → editor. Nová vec, v jadre Via.Scripta zatiaľ nie je.
 
+## Karta Prepis (namiesto vyskakovacieho okna)
+- Druhá karta aplikácie vedľa Diktovanie: vľavo fronta prepisov na kontrolu, v strede editor, vpravo panely Opravy AI / Normálne nálezy / Časti.
+- Kompaktné prehrávanie nahrávky nad editorom: ⏮ ◀◀ ▶ ▶▶, posuvník, rýchlosť, návrat o 2 s po pauze, „sledovať text“ (zvýrazní časť, ktorá hrá), F9, pedál a tlačidlá mikrofónu.
+- Rich editor: späť/znova, štýl odseku, písmo, veľkosť, B/I/U/S, horný a dolný index, farba a zvýraznenie, zarovnanie, odrážky a číslovanie, odsadenie, tabuľka (merania), symboly, hľadať a nahradiť (Ctrl+H), vymazať formát, kontrola pravopisu, lupa.
+- Normálne nálezy: knižnica predvolených textov podľa modality (RTG, CT, MR, USG) s [poliami] na doplnenie; vloženie na miesto kurzora, Tab skáče na ďalšie pole. Spravujú sa v Nastaveniach → Šablóny a slovník.
+
 ## Editor prepisu (RTF)
 - Text rozdelený do častí šablóny (štruktúrovaný výstup `sections[title,text]`), zmeny od AI zvýraznené, panel „Návrh opráv AI“ (`changes[type,original,corrected]`) s prijatím/zamietnutím po jednej aj všetkých.
 - Formátovanie (B/I/U, nadpis, zoznam, písmo), prehranie nahrávky.
