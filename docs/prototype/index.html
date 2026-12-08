@@ -297,6 +297,8 @@ body.minimode .mplay{display:block}
 .pvqb{padding:6px 8px;border-top:1px solid var(--line)}
 .wiz{width:440px}.wiz .st{color:var(--brand);font-weight:700;font-size:12px}.wiz h3{margin:6px 0;font-size:19px}
 .pdr{display:flex;gap:8px;align-items:center;padding:2px 0 2px 150px;font-size:12.5px}.pdr span:first-child{width:150px}.pdr .ok{color:#1d6b45}
+.dlink{font-size:11.5px;color:#6b3fa0;text-decoration:none;max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlink:hover{text-decoration:underline}
+.txl{color:#6b3fa0;cursor:pointer;white-space:nowrap}.txl:hover{text-decoration:underline}.txl.ok{color:#1d6b45}
 </style>
 </head>
 <body>
@@ -405,7 +407,7 @@ body.minimode .mplay{display:block}
       <div class="filter"><span style="color:var(--mut)">Filter</span><input type="text" id="flt" placeholder="Súbor, autor, typ práce…" aria-label="Filter"><span id="curF" class="pill"></span></div>
       <div class="listwrap">
         <table>
-          <thead><tr><th></th><th>Súbor</th><th>Autor</th><th>Typ práce</th><th>Priorita</th><th>Stav</th><th>Dĺžka</th><th>Vytvorené</th></tr></thead>
+          <thead><tr><th></th><th>Súbor</th><th>Autor</th><th>Typ práce</th><th>Priorita</th><th>Stav</th><th>Prepis</th><th>Dĺžka</th><th>Vytvorené</th></tr></thead>
           <tbody id="list"></tbody>
         </table>
       </div>
@@ -434,6 +436,7 @@ body.minimode .mplay{display:block}
       <div class="pvhead">
         <b id="edTitle">Editor prepisu</b>
         <span class="pat"><label>Pacient <input id="edPat" value="Ján Ukážka" style="width:170px" title="Meno pacienta: anonymizácia pred AI a názov súboru"></label><small id="edOut">→ Ukazka_Jan.docx</small></span>
+        <a href="#" id="edDict" class="dlink" title="Diktát, z ktorého prepis vznikol · kliknutím ho ukážete v Diktovaní">📁 Diktát</a>
         <label>Šablóna <select id="edTpl"></select></label>
         <span id="edSvc" class="pill"></span>
       </div>
@@ -506,7 +509,7 @@ body.minimode .mplay{display:block}
     <span>Anonymizácia zapnutá</span>
     <span id="sMode">Pripravené</span>
     <span id="sSend"></span>
-    <span style="margin-left:auto;border-right:0;cursor:pointer" id="sVer" title="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor">Via.Verba <b>v0.8.3 AI</b> · návrh</span>
+    <span style="margin-left:auto;border-right:0;cursor:pointer" id="sVer" title="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor">Via.Verba <b>v0.8.4 AI</b> · návrh</span>
   </div>
 </div>
 
@@ -584,6 +587,10 @@ body.minimode .mplay{display:block}
       <table class="svc" style="width:100%;border-collapse:collapse"><thead><tr><th>Prepis reči (STT)</th><th>Kód</th><th>Stav</th><th></th></tr></thead><tbody id="svcRows"></tbody></table>
       <div class="row" style="margin-top:10px"><label>Oprava textu</label><select><option>Claude Opus 5.5 (predvolený)</option><option>Claude Sonnet 5.5</option><option>Claude Haiku 5.5</option></select><span class="pill on" id="clSt">Overené</span><button class="btn" onclick="toast('Ukážka: test Claude prebehol.')">Otestovať</button></div>
       <div class="row"><label>Kombinácie</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Azure + Claude</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Whisper v PC + Claude</label><label style="min-width:0;color:var(--ink)"><input type="checkbox"> NEWTON + Claude</label></div>
+      <h4 style="margin:14px 0 6px">Prepojenie Diktovania a Prepisu</h4>
+      <div class="row"><label>Na prepis</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" id="optAuto"> Diktáty v „Na prepis“ prepísať cez AI automaticky (služba z pásu AI)</label></div>
+      <div class="row"><label></label><span style="color:var(--mut);font-size:12px">Vypnuté: diktáty v Na prepis ostanú pisárke vo Via.Scripta. Zapnuté: Via.Verba ich prepíše sama a výsledok čaká v karte Prepis.</span></div>
+      <div class="row"><label>Po Hotové prepise</label><select id="optAfter"><option value="">nechať diktát v jeho priečinku (stav Prepísané)</option><option value="Hotové">presunúť diktát do Hotové</option><option value="Archív">presunúť diktát do Archívu</option></select></div>
       <div class="row"><label>GDPR</label><label style="min-width:0;color:var(--ink)"><input type="checkbox" checked> Anonymizovať pred odoslaním (meno, rodné číslo) – predvolene zapnuté</label></div>
       <div class="warn">Cloud len v EÚ (Azure swedencentral, sk-SK). Whisper API a Amazon: GDPR (DPA, rezidencia dát) treba overiť pred nasadením. Whisper v PC: zvuk neopustí počítač.</div>
       <div class="row"><label></label><button class="btn" onclick="toast('Ukážka: všetky služby otestované.')">Otestovať všetko</button></div>
@@ -760,9 +767,10 @@ const TREE=[
  {k:'Hotové',l:'Hotové',path:'\\Diktaty\\Hotove'},
  {k:'Archív',l:'Archív',path:'\\Diktaty\\Archiv'},
  {k:'Kôš',l:'Kôš',path:'\\Diktaty\\Kos'},
- {g:'Prepisy (AI)'},
- {k:'PR',l:'Rozpracované prepisy',path:'\\03_Rozpracovane'},
- {k:'PH',l:'Hotové prepisy',path:'\\02_Hotove_Prepisy (.docx)'}];
+ {g:'✨ Prepisy'},
+ {k:'AIR',l:'Na kontrolu',path:'\\03_Rozpracovane · prepisy čakajúce na kontrolu'},
+ {k:'AID',l:'Rozpracované',path:'\\03_Rozpracovane'},
+ {k:'AIH',l:'Hotové (02)',path:'\\02_Hotove_Prepisy (.docx)'}];
 const open=new Set(['A']);let flashK=null;
 const inF=(i,k)=>i.f===k||i.f.startsWith(k+'/');
 let folder='A',sel=null,flt='';
@@ -772,10 +780,11 @@ function closeMenus(){}
 // ---- strom, zoznam, vlastnosti
 function renderTree(){const t=$('#folders');t.innerHTML='';let cur=null;
  const node=(k,l,cls,kids,depth)=>{const d=document.createElement('div');d.className='tn '+cls+(flashK===k?' flash':'');d.setAttribute('role','treeitem');d.setAttribute('aria-selected',k===folder);d.style.paddingLeft=(depth*18+2)+'px';
-  const n=items.filter(i=>inF(i,k)).length;
+  const n=k.startsWith('AI')?aiCount(k):items.filter(i=>inF(i,k)).length;
   const ch=kids?'<button class="ch" aria-label="Rozbaliť" aria-expanded="'+open.has(k)+'">'+(open.has(k)?'▾':'▸')+'</button>':'<span class="sp"></span>';
   d.innerHTML=ch+'<span class="lb">'+(k==='Work'&&sess?'<span class="rdot"></span>':'')+(k==='Kôš'?'🗑 ':depth?'':'📁 ')+l+'</span><span class="cnt">'+n+'</span>';
   d.onclick=e=>{if(e.target.classList.contains('ch')){open.has(k)?open.delete(k):open.add(k);renderTree();return}
+   if(k.startsWith('AI')){openAiGroup(k);return}
    if(sess&&k!=='Work'){toast('Najprv ukončite diktát.');return}folder=k;sel=sess&&k==='Work'?sess:null;stopPlay();render()};
   t.appendChild(d);return d};
  TREE.forEach(x=>{if(x.g){const g=document.createElement('div');g.className='tg';g.textContent=x.g;t.appendChild(g);return}
@@ -786,9 +795,9 @@ function renderTree(){const t=$('#folders');t.innerHTML='';let cur=null;
 function renderList(){const tb=$('#list');tb.innerHTML='';
  const rows=items.filter(i=>inF(i,folder)&&(i.n+i.a+i.w).toLowerCase().includes(flt));
  rows.forEach(i=>{const tr=document.createElement('tr');tr.tabIndex=0;if(i===sel)tr.className='sel';
-  tr.innerHTML=`<td>${i.f==='FONS'?'⏳':i.s==='Rozpracované'?'<span class="rdot"></span>':i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
-  const pick=()=>{if(sess&&i!==sess){toast('Najprv ukončite diktát.');return}stopPlay();sel=i;render()};tr.onclick=pick;tr.ondblclick=()=>{pick();if(i.tx)openEditor(i);else togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
- if(!rows.length)tb.innerHTML='<tr><td colspan="8" style="color:var(--mut);padding:16px">Žiadne diktáty.</td></tr>';
+  tr.innerHTML=`<td>${i.f==='FONS'?'⏳':i.s==='Rozpracované'?'<span class="rdot"></span>':i.s==='Nové'?'●':'✓'}</td><td>${esc(i.n)}</td><td>${esc(i.a)}</td><td>${esc(i.w)}</td><td><span class="pill ${i.p.startsWith('Statim')?'urg':''}">${i.p}</span></td><td><span class="pill ${i.s==='Nové'?'new':i.s==='Čaká na prepis'?'wip':''}">${i.s}</span></td><td>${txLink(i)}</td><td>${fmt(i.d)}</td><td>${i.c}</td>`;
+  const pick=()=>{if(sess&&i!==sess){toast('Najprv ukončite diktát.');return}stopPlay();sel=i;render()};tr.onclick=e=>{if(e.target.closest('.txl')){const j=jobOf(i);if(j)openEditor(j);return}pick()};tr.ondblclick=()=>{pick();if(i.tx)openEditor(i);else togglePlay()};tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}};tb.appendChild(tr)});
+ if(!rows.length)tb.innerHTML='<tr><td colspan="9" style="color:var(--mut);padding:16px">Žiadne diktáty.</td></tr>';
  $('#sCount').textContent=rows.length}
 function metaJson(i){i.id=i.id||Array.from({length:16},()=>Math.floor(Math.random()*16).toString(16)).join('');
  return JSON.stringify({SchemaVersion:1,Id:i.id,FileName:i.n,Author:i.a,RecordType:i.w,Priority:i.p,Status:i.s,Note:i.cm,DurationSeconds:i.d,SampleRate:16000,Channels:1,DeviceModel:'RecMic II RM-4110S',IndexMarkersSec:i.m,Sha256:'(počíta sa po nahratí)',History:i.h},null,2)}
@@ -991,7 +1000,7 @@ $('#bStart').onclick=()=>{const trs=[...$('#bRows').querySelectorAll('tr')].filt
  const par=+$('#bPar').value,steps=['Prepis…','Anonymizácia','Oprava AI…','Na kontrolu'];const st=trs.map(()=>-1);clearInterval(bIv);
  bIv=setInterval(()=>{let active=st.filter(s=>s>=0&&s<3).length;trs.forEach((tr,i)=>{if(st[i]===-1&&active<par){st[i]=0;active++}else if(st[i]>=0&&st[i]<3&&Math.random()<.45){st[i]++}
   tr.querySelector('.bs').textContent=st[i]<0?'Čaká':steps[st[i]];
-  if(st[i]===3&&!tr.dataset.done){tr.dataset.done=1;const src=items[+tr.querySelector('input').dataset.k];const it={n:src.n.replace('.wav','.rtf'),a:src.a,w:'Prepis (AI)',p:src.p,s:'Na kontrolu',d:src.d,f:'PR',c:src.c,m:[],cm:'',h:['Dávka: '+comboName($('#bSvc').value)],tx:{tpl:0,svc:$('#bSvc').value}};items.unshift(it);
+  if(st[i]===3&&!tr.dataset.done){tr.dataset.done=1;const src=items[+tr.querySelector('input').dataset.k];const it={n:src.n.replace('.wav','.rtf'),a:src.a,w:'Prepis (AI)',p:src.p,s:'Na kontrolu',d:src.d,f:'PR',c:src.c,m:[],cm:'',h:['Dávka: '+comboName($('#bSvc').value)],tx:{tpl:0,svc:$('#bSvc').value,src:src.n,st:'review'}};items.unshift(it);
    const b=document.createElement('button');b.className='btn';b.textContent='Otvoriť';b.onclick=()=>{$('#dBatch').close();openEditor(it)};tr.querySelector('.bo').appendChild(b)}});
   if(st.every(s=>s===3)){clearInterval(bIv);render();toast('Dávka hotová: '+trs.length+' prepisov čaká na kontrolu v Rozpracovaných prepisoch.')}},700)};
 $$('#dBatch [data-close]').forEach(b=>b.onclick=()=>{clearInterval(bIv);$('#dBatch').close();render()});
@@ -1200,6 +1209,33 @@ $$('#dWiz [data-p]').forEach(b=>b.onclick=()=>{const p=b.dataset.p;const used=Ob
 $('#wzSkip').onclick=()=>{wzI++;wzShow()};$('#wzCancel').onclick=()=>$('#dWiz').close();
 $('#pdWiz').onclick=()=>wiz(['Play','Rewind','FastForward']);pdRender();
 drawWave();
+
+// ======== 0.8.4: prepojenie Diktovania a Prepisu ========
+const SRC={'Ján Ukážka':'Dict_2026-12-07_0815.wav','Peter Vzorový':'Dict_2026-12-07_0700.wav','Mária Vzorová':'Dict_2026-12-05_1002.wav','':'Dict_2026-12-06_1530.wav'};
+items.filter(i=>i.tx&&!i.tx.src).forEach(i=>i.tx.src=SRC[i.tx.pat||'']||'');
+function srcItem(j){return items.find(i=>!i.tx&&i.n===j.tx.src)}
+function jobOf(i){return items.find(j=>j.tx&&j.tx.src===i.n)}
+var FN={'A':'Priečinok A','A/Autor Test':'Priečinok A › Autor Test','A/Autor Dva':'Priečinok A › Autor Dva','B':'Priečinok B','Prepis':'Na prepis','Hotové':'Hotové','Archív':'Archív','Kôš':'Kôš','FONS':'NIS FONS','Work':'Rozpracované'};
+function txLabel(j){if(!j)return'';const st=txSt(j);return st==='review'?'✨ Na kontrolu'+(j.tx.svc.endsWith('+claude')?' ('+CHG.length+')':''):st==='draft'?'✎ Rozpracovaný':st==='done'?'✓ Hotový':st==='busy'?'… prepisuje sa':'⚠ Chyba'}
+function txLink(i){const j=jobOf(i);return j?'<span class="txl'+(txSt(j)==='done'?' ok':'')+'" title="Otvoriť prepis v karte Prepis">'+txLabel(j)+'</span>':''}
+function aiCount(k){const t=items.filter(i=>i.tx);return k==='AIR'?t.filter(i=>txSt(i)==='review').length:k==='AID'?t.filter(i=>txSt(i)==='draft').length:t.filter(i=>txSt(i)==='done').length}
+function openAiGroup(k){const want=k==='AIR'?'review':k==='AID'?'draft':'done';showView('prep');const j=items.filter(i=>i.tx&&txSt(i)===want)[0];if(j)openEditor(j);else toast('V skupine nie je žiadny prepis.');}
+function dictLink(){const a=$('#edDict');if(!edItem){a.textContent='';return}const s=srcItem(edItem);a.textContent='📁 Diktát: '+(s?(FN[s.f]||s.f)+' › '+s.n:'nahrávka sa nenašla')}
+$('#edDict').onclick=e=>{e.preventDefault();const s=edItem&&srcItem(edItem);if(!s){toast('Diktát k tomuto prepisu sa nenašiel.');return}
+ showView('dikt');folder=s.f;if(s.f.includes('/'))open.add(s.f.split('/')[0]);sel=s;flashK=s.f;render();toast('Diktát k prepisu: '+s.n)};
+const _open4=openEditor;openEditor=function(it){_open4(it);dictLink()};
+// po Hotove prepise: stav diktatu a presun
+const _done4=doneEd;doneEd=function(andNext){const it=edItem,was=it&&txSt(it);_done4(andNext);if(!it||was==='done'||txSt(it)!=='done')return;const s=srcItem(it);if(!s)return;
+ const to=$('#optAfter').value;if(to&&s.f!==to&&!['Work','Kôš'].includes(s.f)){s.f=to;s.h.push('Presunuté: '+to)}s.s='Prepísané';s.h.push('Prepis hotový: '+(it.tx.out||''));render();dictLink();
+ if(to)toast('Diktát '+s.n+': Prepísané → '+to)};
+// automaticky prepis v Na prepis
+function autoJob(src){if(!$('#optAuto').checked||jobOf(src))return;const it={n:src.n,a:src.a,w:'Prepis (AI)',p:src.p,s:'Prepisuje sa…',d:src.d,f:'PR',c:src.c,m:[],cm:'',h:['Automatický prepis: '+comboName($('#aiCombo').value)],tx:{tpl:0,svc:$('#aiCombo').value,st:'busy',src:src.n,pat:''}};
+ items.unshift(it);src.h.push('Automatický prepis cez AI');render();pvQueue();toast('✨ Automatický prepis: '+src.n+' → karta Prepis');
+ setTimeout(()=>{it.tx.st='review';it.s='Na kontrolu';render();pvQueue();toast('✨ Prepis pripravený na kontrolu: '+src.n)},3500)}
+const _stop4=stopRec;stopRec=function(){const was=sess;_stop4();if(was&&aiMode==='klas'&&was.f==='Prepis')autoJob(was)};
+$('#pStop').onclick=stopRec;
+$('#tFin').addEventListener('click',()=>setTimeout(()=>items.filter(i=>!i.tx&&i.f==='Prepis').forEach(autoJob),50));
+render();
 </script>
 </body>
 </html>
