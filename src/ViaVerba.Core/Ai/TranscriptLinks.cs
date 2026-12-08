@@ -14,7 +14,8 @@ public class TranscriptLinks
 
     public TranscriptLinks(IEnumerable<TranscriptJob> jobs)
     {
-        foreach (var j in jobs.OrderBy(j => j.CreatedAt))   // novší prepis toho istého diktátu vyhrá
+        // Víťaz pre diktát: aktívny alebo rozpracovaný prepis > hotový > chybný/prerušený; v rámci toho novší. Neúspešný pokus tak neprekryje hotový prepis.
+        foreach (var j in jobs.OrderBy(Rank).ThenBy(j => j.CreatedAt))
         {
             if (j.DictationId.Length > 0) _byId[j.DictationId] = j;
             var f = Path.GetFileName(j.WavPath);
@@ -22,6 +23,13 @@ public class TranscriptLinks
             if (j.DictationFile.Length > 0) _byFile[j.DictationFile] = j;
         }
     }
+
+    private static int Rank(TranscriptJob j) => j.Status switch
+    {
+        TranscriptStatus.Error or TranscriptStatus.Paused => 0,
+        TranscriptStatus.Done => 1,
+        _ => 2
+    };
 
     public TranscriptJob? Find(string? dictationId, string? fileName)
     {
@@ -40,6 +48,15 @@ public class TranscriptLinks
         TranscriptStatus.Paused => "⏸ Prerušený",
         _ => "… prepisuje sa"
     };
+
+    /// <summary>Podrobnosť pre tooltip stĺpca Prepis: text chyby alebo poznámka, že v nahrávke nebola reč.</summary>
+    public static string StateTip(TranscriptJob? j)
+    {
+        if (j == null) return "";
+        if (j.Status is TranscriptStatus.Error or TranscriptStatus.Paused) return string.IsNullOrWhiteSpace(j.Error) ? "Prepis sa nepodaril. Podrobnosti sú v karte Prepis." : j.Error!;
+        if (j.Status == TranscriptStatus.Review && string.IsNullOrWhiteSpace(j.RawText)) return AiPipeline.NoSpeechNote + ". Text môžete napísať ručne.";
+        return "";
+    }
 
     /// <summary>Počty pre uzol Prepisy v strome: na kontrolu, rozpracované, hotové.</summary>
     public static (int Review, int Draft, int Done, int Busy) Counts(IEnumerable<TranscriptJob> jobs)

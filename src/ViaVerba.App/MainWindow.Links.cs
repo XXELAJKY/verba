@@ -55,7 +55,17 @@ public partial class MainWindow
     }
 
     /// <summary>Počet diktátov v „Na prepis“, ktoré ešte nemajú prepis.</summary>
-    private int WaitingCount() => LoadPrepisInbox().Count(i => _links.Find(i.Id, i.FileName) == null);
+    private int WaitingCount()
+    {
+        // len názvy súborov (bez čítania JSON každého diktátu): počet sa obnovuje často
+        try
+        {
+            var dir = S.PathOf("prepis");
+            if (!Directory.Exists(dir)) return 0;
+            return Directory.EnumerateFiles(dir, "*.wav", SearchOption.AllDirectories).Count(f => _links.Find(null, Path.GetFileName(f)) == null);
+        }
+        catch { return 0; }
+    }
 
     private void ApplyLinks()
     {
@@ -63,6 +73,8 @@ public partial class MainWindow
         {
             var j = _links.Find(it.Id, it.FileName);
             it.TranscriptState = j == null && _folderKey == "prepis" ? "📥 Čaká na prepis" : TranscriptLinks.StateLabel(j);
+            var tip = TranscriptLinks.StateTip(j);
+            it.TranscriptTip = tip.Length > 0 ? tip : (j != null ? "Otvoriť prepis v karte Prepis" : it.TranscriptState.Length > 0 ? "Otvoriť v karte Prepis a prepísať" : "");
         }
     }
 

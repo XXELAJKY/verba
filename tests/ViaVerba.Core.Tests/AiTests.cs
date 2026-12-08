@@ -249,6 +249,44 @@ public class AiTests
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 
+    private class SilentStt : ISttClient
+    {
+        public Task<string> TranscribeAsync(string wav, CancellationToken ct) => Task.FromResult("");
+        public Task TestAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("azure+claude")]
+    [InlineData("azure")]
+    public async Task Pipeline_EmptyTranscript_IsReviewNotError_AndClaudeIsNotCalled(string choice)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vv-ai-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ctx = new SilentCtx(); ctx.Settings.OutputRoot = dir;
+            var pipe = new AiPipeline(ctx, new TranscriptStore(() => ctx.Settings));
+            var job = new TranscriptJob { WavPath = "x.wav", Choice = choice };
+            await pipe.RunAsync(job, CancellationToken.None);
+            Assert.Equal(TranscriptStatus.Review, job.Status);
+            Assert.Null(job.Error);
+            Assert.Null(ctx.Cor.LastMessage);                       // prázdny text sa do Claude neposiela
+            Assert.Equal(2, job.Result!.Sections.Count);            // prázdna kostra podľa šablóny
+            Assert.Contains(job.History, h => h.Event == AiPipeline.NoSpeechNote);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    private class SilentCtx : IAiContext
+    {
+        public AiSettings Settings { get; } = new();
+        public FakeCorrector Cor = new();
+        public ISttClient? Stt(SttService s) => new SilentStt();
+        public ICorrector? Corrector() => Cor;
+        public ClaudeClient? Claude() => null;
+        public IReadOnlyList<string> TemplateSections(string t) => new[] { "Nález", "Záver" };
+        public IReadOnlyList<DictionaryEntry> Dictionary(string a) => Array.Empty<DictionaryEntry>();
+    }
+
     [Fact]
     public async Task Pipeline_SttOnly_SplitsIntoTemplate()
     {
@@ -438,6 +476,26 @@ public class PedalAndVersionTests
 
 public class TranscriptLinkTests
 {
+    [Fact]
+    public void Find_FailedRerunDoesNotHideDoneTranscript_ButActiveOneWins()
+    {
+        var done = new TranscriptJob { DictationId = "d1", WavPath = "/x/a.wav", Status = TranscriptStatus.Done, CreatedAt = DateTime.Now.AddMinutes(-10) };
+        var err = new TranscriptJob { DictationId = "d1", WavPath = "/x/a.wav", Status = TranscriptStatus.Error, Error = "HTTP 400", CreatedAt = DateTime.Now };
+        Assert.Same(done, new TranscriptLinks(new[] { done, err }).Find("d1", "a.wav"));
+        var busy = new TranscriptJob { DictationId = "d1", WavPath = "/x/a.wav", Status = TranscriptStatus.Transcribing, CreatedAt = DateTime.Now.AddMinutes(-1) };
+        Assert.Same(busy, new TranscriptLinks(new[] { done, err, busy }).Find("d1", "a.wav"));
+        Assert.Same(err, new TranscriptLinks(new[] { err }).Find("d1", "a.wav"));
+        Assert.Equal("HTTP 400", TranscriptLinks.StateTip(err));
+        Assert.Equal("", TranscriptLinks.StateTip(done));
+    }
+
+    [Fact]
+    public void StateTip_EmptyTranscriptExplainsNoSpeech()
+    {
+        var j = new TranscriptJob { Status = TranscriptStatus.Review, RawText = "" };
+        Assert.Contains("rozpoznateľnú reč", TranscriptLinks.StateTip(j));
+    }
+
     [Fact]
     public void Find_ByIdThenFile_AndLabels()
     {

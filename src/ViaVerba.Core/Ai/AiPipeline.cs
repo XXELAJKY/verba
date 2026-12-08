@@ -40,6 +40,8 @@ public class AiPipeline
     private readonly TranscriptStore _store;
     public event Action<TranscriptJob>? Changed;
     public static readonly TimeSpan[] RetryDelays = { TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2) };
+    /// <summary>Záznam v histórii prepisu, keď služba nerozpoznala žiadnu reč.</summary>
+    public const string NoSpeechNote = "Nahrávka neobsahuje rozpoznateľnú reč (príliš krátka alebo ticho)";
     public Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = (t, ct) => Task.Delay(t, ct);
 
     public AiPipeline(IAiContext ctx, TranscriptStore store) { _ctx = ctx; _store = store; }
@@ -63,6 +65,16 @@ public class AiPipeline
                 Set(j, TranscriptStatus.Transcribing, "Prepis: " + SttServices.Title(choice.Value.Stt));
                 j.RawText = await Retry(() => stt.TranscribeAsync(j.WavPath, ct), j, ct).ConfigureAwait(false);
                 j.AddHistory("Prepis hotový", $"{TextDiff.Words(j.RawText).Count} slov");
+            }
+            // Nahrávka bez rozpoznanej reči (príliš krátka, ticho): nie je to chyba. Do Claude sa prázdny text neposiela,
+            // prepis sa otvorí na kontrolu s prázdnymi časťami šablóny a pisárka ho môže napísať ručne.
+            if (string.IsNullOrWhiteSpace(j.RawText))
+            {
+                j.Result = AiCorrectionPrompt.FromRaw("", _ctx.TemplateSections(j.Template));
+                j.AiText = "";
+                j.Error = null; j.ErrorKind = null;
+                Set(j, TranscriptStatus.Review, NoSpeechNote);
+                return;
             }
             bool claude = choice?.Claude ?? j.Choice.EndsWith("+claude", StringComparison.OrdinalIgnoreCase);
             if (!claude)
@@ -107,6 +119,7 @@ public class AiPipeline
 
     public async Task CorrectAsync(TranscriptJob j, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(j.RawText)) throw new AiServiceException(ServiceErrorKind.BadInput, "Prepis je prázdny, nie je čo opravovať.");
         var cor = _ctx.Corrector() ?? throw new AiServiceException(ServiceErrorKind.Auth, "Claude nie je nastavený.");
         Set(j, TranscriptStatus.Correcting, "Oprava cez Claude");
         var (msg, an) = BuildMessage(j);

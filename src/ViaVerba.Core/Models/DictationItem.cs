@@ -38,6 +38,9 @@ public class DictationItem : INotifyPropertyChanged
     private string _transcriptState = string.Empty;
     /// <summary>Stav prepisu tohto diktátu (stĺpec Prepis); neukladá sa, dopočíta sa z karty Prepis.</summary>
     public string TranscriptState { get => _transcriptState; set { if (_transcriptState != value) { _transcriptState = value; OnPropertyChanged(); } } }
+    private string _transcriptTip = string.Empty;
+    /// <summary>Text chyby alebo upozornenie k prepisu (tooltip stĺpca Prepis).</summary>
+    public string TranscriptTip { get => _transcriptTip; set { if (_transcriptTip != value) { _transcriptTip = value; OnPropertyChanged(); } } }
     public string FileName { get => _fileName; set { _fileName = value; OnPropertyChanged(); } }
     public string Status { get => _status; set { _status = value; OnPropertyChanged(); } }
     public string Priority { get => _priority; set { _priority = value; OnPropertyChanged(); } }

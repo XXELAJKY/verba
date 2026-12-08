@@ -252,7 +252,7 @@
                         <DataGridTemplateColumn Header="Prepis" Width="130" SortMemberPath="TranscriptState">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock VerticalAlignment="Center" ToolTip="Otvoriť prepis v karte Prepis">
+                                    <TextBlock VerticalAlignment="Center" ToolTip="{Binding TranscriptTip, Mode=OneWay}" ToolTipService.ShowOnDisabled="True">
                                         <Hyperlink Click="OpenTranscriptLink_Click" Foreground="#6B4FBB" TextDecorations="None"><Run Text="{Binding TranscriptState, Mode=OneWay}"/></Hyperlink>
                                     </TextBlock>
                                 </DataTemplate>

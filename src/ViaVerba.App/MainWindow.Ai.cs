@@ -98,12 +98,28 @@ public partial class MainWindow
 
     private void BtnAiSetup_Click(object s, RoutedEventArgs e) => OpenOptions(5);
 
-    private TranscriptJob NewJob(DictationItem it, string choice) => new()
+    private TranscriptJob NewJob(DictationItem it, string choice)
     {
-        WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
-        Choice = choice, DurationSeconds = it.DurationSeconds,
-        Template = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType)
-    };
+        DropStaleFailures(it);
+        return new TranscriptJob
+        {
+            WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
+            Choice = choice, DurationSeconds = it.DurationSeconds,
+            Template = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType)
+        };
+    }
+
+    /// <summary>Nový pokus o prepis diktátu nahradí jeho staré neúspešné (chyba, prerušené) prepisy, aby v zozname nezostávali duplicity.</summary>
+    private void DropStaleFailures(DictationItem it)
+    {
+        try
+        {
+            foreach (var j in _ai.Store.LoadAll().Where(x => x.Status is TranscriptStatus.Error or TranscriptStatus.Paused
+                         && ((x.DictationId.Length > 0 && x.DictationId == it.Id) || string.Equals(x.WavPath, it.FullWavPath, StringComparison.OrdinalIgnoreCase))))
+                _ai.Store.Delete(j);
+        }
+        catch { }
+    }
 
     /// <summary>Diktáty, ktoré už majú bežiaci alebo nespracovaný prepis.</summary>
     private HashSet<string> OpenJobWavs() => _ai.Store.LoadAll()
@@ -118,6 +134,15 @@ public partial class MainWindow
         var open = OpenJobWavs();
         var res = list.Where(i => !open.Contains(i.FullWavPath)).ToList();
         if (res.Count < list.Count) Msg($"Preskočené: {list.Count - res.Count} (prepis už je v karte Prepis).");
+        // diktát s hotovým prepisom: nový prepis nič nenahradí (Word ostáva), ale pýtame sa, aby nevznikali duplicity
+        RefreshLinks();
+        var done = res.Where(i => _links.Find(i.Id, i.FileName)?.Status == TranscriptStatus.Done).ToList();
+        if (done.Count > 0)
+        {
+            var q = done.Count == 1 ? $"Diktát {done[0].FileName} už má hotový prepis." : $"{done.Count} z vybraných diktátov už má hotový prepis.";
+            if (MessageBox.Show(this, q + "\n\nPrepísať znova? Pôvodný Word ostane, vznikne nový prepis na kontrolu.", "Prepísať cez AI", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                res = res.Except(done).ToList();
+        }
         return res.Count == 0 ? null : res;
     }
 

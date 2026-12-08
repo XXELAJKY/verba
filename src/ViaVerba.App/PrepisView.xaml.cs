@@ -134,12 +134,17 @@ public partial class PrepisView : UserControl
     }
 
     /// <summary>Pripravený (zatiaľ neuložený) ručný prepis diktátu.</summary>
-    private TranscriptJob ManualJob(DictationItem it) => new()
+    private TranscriptJob ManualJob(DictationItem it)
     {
-        WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
-        Choice = SttServices.ManualChoice, DurationSeconds = it.DurationSeconds, Status = TranscriptStatus.Draft,
-        Template = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType), Result = new AiCorrectionResult()
-    };
+        var tpl = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType);
+        return new TranscriptJob
+        {
+            WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
+            Choice = SttServices.ManualChoice, DurationSeconds = it.DurationSeconds, Status = TranscriptStatus.Draft, Template = tpl,
+            // prázdna kostra podľa šablóny (nadpisy častí), pisárka dopíše text
+            Result = AiCorrectionPrompt.FromRaw("", _ai.Templates.Data.SectionsFor(tpl))
+        };
+    }
 
     /// <summary>Uloží otvorený prepis; ručný prepis z Čaká na prepis sa tým zaradí medzi prepisy.</summary>
     private void SaveJob()
@@ -191,7 +196,9 @@ public partial class PrepisView : UserControl
             _job = j;
             if (becameReady) Open(j, keepPlayer: true); else ShowState();
         }
-        if (j.Status == TranscriptStatus.Review && !j.History.Any(h => h.Event.StartsWith("Otvorené"))) Msg($"✨ Prepis pripravený na kontrolu: {j.Title}");
+        if (j.Status == TranscriptStatus.Review && string.IsNullOrWhiteSpace(j.RawText) && j.Choice != SttServices.ManualChoice)
+            Msg($"V nahrávke {j.Title} sa nerozpoznala reč (príliš krátka alebo ticho). Text môžete napísať ručne.");
+        else if (j.Status == TranscriptStatus.Review && !j.History.Any(h => h.Event.StartsWith("Otvorené"))) Msg($"✨ Prepis pripravený na kontrolu: {j.Title}");
         if (j.Status == TranscriptStatus.Error) Msg($"Prepis {j.Title}: {j.Error}");
     }
 
