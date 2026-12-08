@@ -59,6 +59,7 @@ public partial class MainWindow
             b.Foreground = on ? Brushes.White : new SolidColorBrush(Color.FromRgb(0xC9, 0xD6, 0xE3));
         }
         if (prepis && !IsRecording && _audio.Mode is EngineMode.Playing) _audio.Pause();
+        if (prepis && _ai != null) Prepis.Reload();
         if (!prepis) Prepis.PausePlayer();
     }
 

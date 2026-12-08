@@ -20,9 +20,11 @@ namespace ViaVerba;
 public class JobRow
 {
     public TranscriptJob Job { get; init; } = null!;
+    /// <summary>Diktát z „Na prepis“, ktorý ešte nemá prepis (Job je len pripravený, neuložený).</summary>
+    public DictationItem? Pending { get; init; }
     public string Title => Job.Title;
-    public string Sub => $"{Job.Author} · {Job.CreatedAt:dd.MM. HH:mm} · {SttServices.ChoiceTitle(Job.Choice.Replace("live", "azure"))}{(Job.Live ? " (živý)" : "")}";
-    public string State => Job.Status == TranscriptStatus.Error || Job.Status == TranscriptStatus.Paused ? $"{Job.StatusTitle}: {Job.Error}" : Job.StatusTitle + (Job.SentToNis ? " · odovzdané do NIS" : "");
+    public string Sub => Pending != null ? $"{Pending.Author} · {Pending.CreatedAt:dd.MM. HH:mm} · {TimeSpan.FromSeconds(Pending.DurationSeconds):m\\:ss}" : $"{Job.Author} · {Job.CreatedAt:dd.MM. HH:mm} · {SttServices.ChoiceTitle(Job.Choice.Replace("live", "azure"))}{(Job.Live ? " (živý)" : "")}";
+    public string State => Pending != null ? "Čaká na prepis" + (Pending.Priority is { Length: > 0 } pr && pr != "Normálna" ? " · " + pr : "") + (string.IsNullOrWhiteSpace(Pending.Note) ? "" : " · " + Pending.Note) : Job.Status == TranscriptStatus.Error || Job.Status == TranscriptStatus.Paused ? $"{Job.StatusTitle}: {Job.Error}" : Job.StatusTitle + (Job.SentToNis ? " · odovzdané do NIS" : "");
     public Brush StateBrush => Job.Status switch
     {
         TranscriptStatus.Error or TranscriptStatus.Paused => new SolidColorBrush(Color.FromRgb(0xC8, 0x36, 0x2F)),
@@ -33,19 +35,19 @@ public class JobRow
     public string Badge => Job.IsBusy ? "…" : Job.PendingChanges > 0 ? Job.PendingChanges.ToString() : "";
     public Visibility BadgeVisibility => Badge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>Skupina vo fronte (ako kontrola dávky vo Via.Scripta).</summary>
-    public int GroupOrder => Job.Status switch
+    public int GroupOrder => Pending != null ? 3 : Job.Status switch
     {
         TranscriptStatus.Review when Job.Choice.EndsWith("+claude") => 0,
         TranscriptStatus.Review => 1,
         TranscriptStatus.Draft => 2,
-        TranscriptStatus.Error or TranscriptStatus.Paused => 4,
-        TranscriptStatus.Done => 5,
-        _ => 3
+        TranscriptStatus.Error or TranscriptStatus.Paused => 5,
+        TranscriptStatus.Done => 6,
+        _ => 4
     };
     public string Group => GroupOrder switch
     {
         0 => "✦ OPRAVENÉ CEZ AI · NA KONTROLU", 1 => "PREPÍSANÉ BEZ AI · NA KONTROLU", 2 => "ROZPRACOVANÉ",
-        3 => "SPRACÚVA SA", 4 => "CHYBY", _ => "HOTOVÉ"
+        3 => "📥 ČAKÁ NA PREPIS (NA PREPIS)", 4 => "SPRACÚVA SA", 5 => "CHYBY", _ => "HOTOVÉ"
     };
     public Brush BadgeBrush => Job.IsBusy ? new SolidColorBrush(Color.FromRgb(0x8A, 0x97, 0xA6)) : new SolidColorBrush(Color.FromRgb(0x6B, 0x4F, 0xBB));
 }
@@ -80,6 +82,13 @@ public partial class PrepisView : UserControl
     public event Action<TranscriptJob>? ShowDictationRequested;
     public event Action<TranscriptJob>? TranscriptDone;
     public Func<string, string>? DescribeLocation;
+    /// <summary>Prepis uložený z karty (ručný prepis, rozpracované): obnoví počty v strome a stĺpec Prepis.</summary>
+    public event Action? JobSaved;
+    /// <summary>Diktáty v „Na prepis“ (dodá hlavné okno); tie bez prepisu tvoria skupinu Čaká na prepis.</summary>
+    public Func<List<DictationItem>>? PendingDictations;
+    private List<DictationItem> _inbox = new();
+    /// <summary>Otvorený je diktát z Čaká na prepis: prepis sa uloží až pri Uložiť alebo Hotové.</summary>
+    private bool IsTransient => _job != null && !_all.Any(x => x.Id == _job.Id);
 
     public PrepisView()
     {
@@ -113,7 +122,45 @@ public partial class PrepisView : UserControl
     public void Reload(string? selectId = null)
     {
         _all = _ai.Store.LoadAll();
+        try { _inbox = PendingDictations?.Invoke() ?? new(); } catch { _inbox = new(); }
         RefreshRows(selectId ?? _job?.Id);
+    }
+
+    /// <summary>Diktáty z „Na prepis“, ku ktorým ešte nie je prepis.</summary>
+    private IEnumerable<DictationItem> Waiting()
+    {
+        var links = new TranscriptLinks(_all);
+        return _inbox.Where(i => links.Find(i.Id, i.FileName) == null);
+    }
+
+    /// <summary>Pripravený (zatiaľ neuložený) ručný prepis diktátu.</summary>
+    private TranscriptJob ManualJob(DictationItem it) => new()
+    {
+        WavPath = it.FullWavPath, DictationFile = it.FileName, DictationId = it.Id, Author = it.Author, WorkType = it.RecordType,
+        Choice = SttServices.ManualChoice, DurationSeconds = it.DurationSeconds, Status = TranscriptStatus.Draft,
+        Template = _ai.Templates.Data.DefaultTemplateFor(it.Author, it.RecordType), Result = new AiCorrectionResult()
+    };
+
+    /// <summary>Uloží otvorený prepis; ručný prepis z Čaká na prepis sa tým zaradí medzi prepisy.</summary>
+    private void SaveJob()
+    {
+        if (_job == null) return;
+        _ai.Store.Save(_job);
+        if (!_all.Any(x => x.Id == _job.Id)) _all.Insert(0, _job);
+        JobSaved?.Invoke();
+    }
+
+    /// <summary>Karta Prepis so skupinou Čaká na prepis (uzol v strome alebo stĺpec Prepis v Diktovaní).</summary>
+    public void ShowWaiting(string? dictationId = null)
+    {
+        CmbFilter.SelectedIndex = 0;
+        Reload();
+        var r = _rows.Where(x => x.Pending != null).FirstOrDefault(x => dictationId == null || x.Pending!.Id == dictationId)
+                ?? _rows.FirstOrDefault(x => x.Pending != null);
+        if (r == null) { if (_job == null) Msg("V Na prepis nečaká žiadny diktát."); return; }
+        if (_job != null && _job.DictationId == r.Pending!.Id) return;
+        if (!ConfirmLeave()) return;
+        Open(r.Job); _loading = true; LbJobs.SelectedItem = r; _loading = false;
     }
 
     private void RefreshRows(string? selectId)
@@ -122,12 +169,15 @@ public partial class PrepisView : UserControl
         var list = _all.Where(j => f == 2 || (f == 1 ? j.Status == TranscriptStatus.Done : j.Status != TranscriptStatus.Done)).ToList();
         _rows.Clear();
         foreach (var j in list) _rows.Add(new JobRow { Job = j });
+        if (f != 1)
+            foreach (var it in Waiting())
+                _rows.Add(new JobRow { Pending = it, Job = IsTransient && _job!.DictationId == it.Id ? _job : ManualJob(it) });
         if (selectId != null)
         {
             var r = _rows.FirstOrDefault(x => x.Job.Id == selectId);
             if (r != null) { _loading = true; LbJobs.SelectedItem = r; _loading = false; }
         }
-        ReviewCountChanged?.Invoke(_all.Count(j => j.Status == TranscriptStatus.Review));
+        ReviewCountChanged?.Invoke(_all.Count(j => j.Status == TranscriptStatus.Review) + (f != 1 ? _rows.Count(x => x.Pending != null) : Waiting().Count()));
     }
 
     private void OnJobChanged(TranscriptJob j)
@@ -292,6 +342,9 @@ public partial class PrepisView : UserControl
         }
         TxtHint.Visibility = j.Result != null && !Rtb.IsReadOnly && FlowDocHelper.PlainText(Rtb.Document).Trim().Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         BtnReAi.IsEnabled = !j.IsBusy && j.RawText.Length > 0 && _ai.Settings.VerifiedClaude;
+        bool manual = j.Choice == SttServices.ManualChoice && j.RawText.Length == 0 && j.Status != TranscriptStatus.Done;
+        BtnAiNow.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
+        BtnReAi.Visibility = manual ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---------- sablony ----------
@@ -317,7 +370,9 @@ public partial class PrepisView : UserControl
     private void CmbTemplate_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
         if (_loading || _job == null || CmbTemplate.SelectedItem is not string t) return;
-        _job.Template = t; _ai.Store.Save(_job);
+        _job.Template = t;
+        if (IsTransient) return;
+        SaveJob();
         Msg("Šablóna zmenená. Text rozdelíte podľa nej cez ✨ Opraviť znova cez AI.");
     }
 
@@ -344,7 +399,9 @@ public partial class PrepisView : UserControl
     private void TxtPatient_LostFocus(object s, RoutedEventArgs e)
     {
         if (_job == null || _job.Patient == TxtPatient.Text.Trim()) return;
-        _job.Patient = TxtPatient.Text.Trim(); _ai.Store.Save(_job); RefreshRows(_job.Id);
+        _job.Patient = TxtPatient.Text.Trim();
+        if (IsTransient) { _dirty = true; ShowState(); return; }
+        SaveJob(); RefreshRows(_job.Id);
     }
 
     // ---------- opravy AI ----------
@@ -389,7 +446,7 @@ public partial class PrepisView : UserControl
         AfterDecide();
     }
 
-    private void AfterDecide() { if (_job != null) _ai.Store.Save(_job); RefreshChanges(); RefreshRows(_job?.Id); ShowState(); }
+    private void AfterDecide() { if (_job != null) SaveJob(); RefreshChanges(); RefreshRows(_job?.Id); ShowState(); }
 
     // ---------- casti a normalne nalezy ----------
     private void RefreshParts()
@@ -777,7 +834,7 @@ public partial class PrepisView : UserControl
         SaveRtf(_ai.Store.RtfPath(_job));
         if (_job.Status != TranscriptStatus.Done) _job.Status = TranscriptStatus.Draft;
         _job.AddHistory("Uložené rozpracované");
-        _ai.Store.Save(_job);
+        SaveJob();
         _dirty = false; RefreshRows(_job.Id); ShowState();
     }
 
@@ -892,7 +949,7 @@ public partial class PrepisView : UserControl
             }
             _job.OutputDocx = path; _job.Status = TranscriptStatus.Done;
             _job.AddHistory(newVersion ? "Nová verzia" : "Hotové", Path.GetFileName(path));
-            _ai.Store.Save(_job);
+            SaveJob();
             _dirty = false; _editingVersion = false;
             Rtb.IsReadOnly = true;
             RefreshRows(_job.Id); RefreshChanges(); ShowVersionBar(); ShowState(); UpdateOutName();
@@ -918,9 +975,30 @@ public partial class PrepisView : UserControl
         Open(_job, keepPlayer: true);
     }
 
+    /// <summary>Diktát z Čaká na prepis (alebo ručný prepis bez textu AI) pošle na prepis cez zvolenú službu AI.</summary>
+    private void BtnAiNow_Click(object s, RoutedEventArgs e)
+    {
+        if (_job == null) return;
+        var choice = _ai.Settings.EffectiveChoice();
+        if (choice == null) { Msg("Nie je overená žiadna služba AI (Nastavenia → AI). Diktát môžete prepísať ručne."); return; }
+        if (_dirty && FlowDocHelper.PlainText(Rtb.Document).Trim().Length > 0
+            && MessageBox.Show(Window.GetWindow(this), "Napísaný text sa nahradí prepisom z AI. Pokračovať?", "Prepísať cez AI", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        _dirty = false;
+        try { File.Delete(_ai.Store.RtfPath(_job)); } catch { }
+        if (CmbTemplate.SelectedItem is string t) _job.Template = t;
+        _job.Patient = TxtPatient.Text.Trim();
+        _job.Choice = choice; _job.Result = null; _job.Status = TranscriptStatus.Waiting;
+        _job.AddHistory("Prepis cez AI", SttServices.ChoiceTitle(choice));
+        if (!_all.Any(x => x.Id == _job.Id)) _all.Insert(0, _job);
+        _ai.Enqueue(_job);
+        Open(_job, keepPlayer: true);
+        Msg($"✨ Prepis cez AI spustený ({SttServices.ChoiceTitle(choice)}).");
+    }
+
     private void BtnRetry_Click(object s, RoutedEventArgs e)
     {
         if (LbJobs.SelectedItem is not JobRow r) return;
+        if (r.Pending != null) { Msg("Diktát čaká na prepis: píšte text, alebo ho prepíšte tlačidlom ✨ Prepísať cez AI."); return; }
         var j = r.Job;
         if (j.IsBusy) { Msg("Prepis práve beží."); return; }
         if (j.Status is not (TranscriptStatus.Error or TranscriptStatus.Paused)) { Msg("Opakovať sa dá prepis s chybou alebo prerušený."); return; }
@@ -934,6 +1012,7 @@ public partial class PrepisView : UserControl
     private void BtnDeleteJob_Click(object s, RoutedEventArgs e)
     {
         if (LbJobs.SelectedItem is not JobRow r) return;
+        if (r.Pending != null) { Msg("Diktát v Na prepis zatiaľ nemá prepis. Diktát zmažete alebo presuniete v karte Diktovanie."); return; }
         if (r.Job.IsBusy) { Msg("Prepis práve beží."); return; }
         var docx = r.Job.OutputDocx != null && File.Exists(r.Job.OutputDocx) ? r.Job.OutputDocx : null;
         var text = $"Naozaj chcete zmazať prepis {r.Job.Title}?" + (docx != null ? $"\n\nWord {Path.GetFileName(docx)} sa presunie do Koša Windows." : "") + "\nNahrávka diktátu zostáva.";
@@ -953,7 +1032,7 @@ public partial class PrepisView : UserControl
         _player.Pause();
         if (NisHandover?.Invoke(_job, parts) == true)
         {
-            _job.SentToNis = true; _job.AddHistory("Odovzdané do NIS"); _ai.Store.Save(_job);
+            _job.SentToNis = true; _job.AddHistory("Odovzdané do NIS"); SaveJob();
             RefreshRows(_job.Id); ShowState();
         }
     }

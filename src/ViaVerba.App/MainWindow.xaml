@@ -217,12 +217,13 @@
                           SelectionChanged="DgList_SelectionChanged" MouseDoubleClick="DgList_MouseDoubleClick" CanUserAddRows="False"
                           PreviewMouseLeftButtonDown="DgList_PreviewMouseLeftButtonDown" PreviewMouseMove="DgList_PreviewMouseMove">
                     <DataGrid.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu Opened="ItemMenu_Opened">
                             <MenuItem Header="Prehrať" Click="BtnPlay_Click"/>
                             <MenuItem Header="✨ Otvoriť prepis" Click="OpenTranscript_Click"/>
                             <MenuItem Header="✨ Prepísať cez AI" Click="BtnAiPrepis_Click"/>
                             <MenuItem Header="Hotové (do zvoleného cieľa)" Click="BtnFinished_Click"/>
                             <MenuItem Header="→ Do prepisu" Click="BtnToPrepis_Click"/>
+                            <MenuItem x:Name="MiMoveTo" Header="Presunúť do"><MenuItem Header="…"/></MenuItem>
                             <MenuItem x:Name="MiFons" Header="→ Do NIS FONS (záloha do Archívu)" Click="BtnFons_Click"/>
                             <MenuItem Header="⇪ Odoslať…" Click="BtnSend_Click"/>
                             <MenuItem Header="↶ Obnoviť z koša" Click="BtnRestore_Click"/>

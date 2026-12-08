@@ -509,7 +509,7 @@ body.minimode .mplay{display:block}
     <span>Anonymizácia zapnutá</span>
     <span id="sMode">Pripravené</span>
     <span id="sSend"></span>
-    <span style="margin-left:auto;border-right:0;cursor:pointer" id="sVer" title="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor">Via.Verba <b>v0.8.4 AI</b> · návrh</span>
+    <span style="margin-left:auto;border-right:0;cursor:pointer" id="sVer" title="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor">Via.Verba <b>v0.8.5 AI</b> · návrh</span>
   </div>
 </div>
 
@@ -1235,6 +1235,49 @@ function autoJob(src){if(!$('#optAuto').checked||jobOf(src))return;const it={n:s
 const _stop4=stopRec;stopRec=function(){const was=sess;_stop4();if(was&&aiMode==='klas'&&was.f==='Prepis')autoJob(was)};
 $('#pStop').onclick=stopRec;
 $('#tFin').addEventListener('click',()=>setTimeout(()=>items.filter(i=>!i.tx&&i.f==='Prepis').forEach(autoJob),50));
+
+// ===== 0.8.5: jeden uzol Na prepis (fazy prepisu), Caka na prepis, rucny prepis, Presunut do =====
+items.push({n:'Dict_2026-12-08_0745.wav',a:'Autor Test',w:'Správa',p:'Statim (!)',s:'Čaká na prepis',d:95,f:'Prepis',c:'08.12.2026 07:45',m:[],cm:'Pacient na príjme',h:['Vytvorené · 08.12.2026 07:45','Odovzdané Na prepis']},{n:'Dict_2026-12-08_0812.wav',a:'Autor Dva',w:'Poznámka',p:'Normálna',s:'Čaká na prepis',d:62,f:'Prepis',c:'08.12.2026 08:12',m:[],cm:'',h:['Vytvorené · 08.12.2026 08:12','Odovzdané Na prepis']},{n:'Dict_2026-12-08_0903.wav',a:'Autor Test',w:'Správa',p:'Normálna',s:'Čaká na prepis',d:204,f:'Prepis',c:'08.12.2026 09:03',m:[],cm:'',h:['Vytvorené · 08.12.2026 09:03','Odovzdané Na prepis']});
+(function(){const gi=TREE.findIndex(x=>x.g==='✨ Prepisy');if(gi>=0)TREE.splice(gi,4);
+ const pr=TREE.find(x=>x.k==='Prepis');pr.kids=[['AIW','📥 Čaká na prepis'],['AIR','✨ Na kontrolu'],['AID','✎ Rozpracované'],['AIH','✓ Hotové prepisy']];open.add('Prepis')})();
+function waitingList(){return items.filter(i=>!i.tx&&i.f==='Prepis'&&!jobOf(i))}
+const _aiC=aiCount;aiCount=function(k){return k==='AIW'?waitingList().length:k==='AID'?items.filter(i=>i.tx&&['draft','busy'].includes(txSt(i))).length:_aiC(k)};
+const _aiG=openAiGroup;openAiGroup=function(k){if(k==='AIW'){showView('prep');const w=waitingList()[0];if(w)openManual(w);else toast('V Na prepis nečaká žiadny diktát.');return}_aiG(k)};
+const _cn5=comboName;comboName=v=>v==='manual'?'Ručný prepis':_cn5(v);
+// rucny prepis: pripraveny prepis sa ulozi az pri Ulozit alebo Hotove
+function openManual(src){const it={n:src.n,a:src.a,w:'Prepis',p:src.p,s:'Čaká na prepis',d:src.d,f:'PR',c:src.c,m:[],cm:'',h:['Ručný prepis'],tx:{tpl:0,svc:'manual',st:'draft',src:src.n,pat:'',tmp:1}};
+ openEditor(it);const t=TPL[0];$('#edBody').innerHTML=t.s.map(x=>'<h3>'+esc(x)+'</h3><p><br></p>').join('');$('#edChanges').innerHTML='<div style="color:var(--mut);padding:8px">Ručný prepis: opravy AI tu nie sú.</div>';$('#edCnt').textContent='—';
+ pvMarkSecs();pvSecNav();edCount();manualUi();pvQueue();toast('Diktát '+src.n+': píšte podľa nahrávky (F9 = prehrať/pauza), alebo ✨ Prepísať cez AI.')}
+function persist(){if(edItem&&edItem.tx.tmp){delete edItem.tx.tmp;items.unshift(edItem);const s=srcItem(edItem);if(s)s.h.push('Ručný prepis začatý')}}
+function manualUi(){let b=$('#edAiNow');if(!b){b=document.createElement('button');b.id='edAiNow';b.className='btn';b.style.cssText='margin-left:10px;color:#6b4fbb;font-weight:600';b.textContent='✨ Prepísať cez AI';$('#edDict').after(b);b.onclick=aiNow}
+ b.hidden=!(edItem&&edItem.tx.svc==='manual'&&txSt(edItem)!=='done')}
+function aiNow(){const it=edItem;if(!it)return;persist();it.tx.svc=$('#aiCombo').value;it.tx.st='busy';it.s='Prepisuje sa…';it.h.push('Prepis cez AI: '+comboName(it.tx.svc));render();pvQueue();manualUi();
+ $('#edBody').innerHTML='<p style="color:var(--mut)">✨ Prepisuje sa ('+esc(comboName(it.tx.svc))+')… Nahrávku si zatiaľ môžete vypočuť.</p>';toast('✨ Prepis cez AI spustený: '+it.n);
+ setTimeout(()=>{it.tx.st='review';it.s='Na kontrolu';render();pvQueue();if(edItem===it)openEditor(it);toast('✨ Prepis pripravený na kontrolu: '+it.n)},3000)}
+const _open5=openEditor;openEditor=function(it){_open5(it);manualUi()};
+const _done5=doneEd;doneEd=function(n){if(edItem&&edItem.tx.tmp){if(!$('#edPat').value.trim()){_done5(n);return}persist()}_done5(n);manualUi()};
+$('#edDraft').onclick=()=>{const it=edItem;if(!it)return;persist();if(txSt(it)!=='done'){it.tx.st='draft';it.s='Rozpracovaný';it.f='PR'}it.tx.pat=$('#edPat').value.trim()||it.tx.pat;it.h.push('Uložené do 03_Rozpracovane');render();pvQueue();toast('Uložené rozpracované: '+(it.tx.pat||it.n)+' (03_Rozpracovane)')};
+// fronta v karte Prepis: skupina Caka na prepis
+const _pq5=pvQueue;pvQueue=function(){_pq5();const w=waitingList();if(!w.length)return;const box=$('#pvList');if(box.querySelector('.pvhint'))box.innerHTML='';
+ let anchor=[...box.querySelectorAll('.grp')].find(g=>/SPRACÚVA|CHYBY|HOTOVÉ/.test(g.textContent));const frag=document.createDocumentFragment();
+ const h=document.createElement('div');h.className='grp';h.textContent='📥 ČAKÁ NA PREPIS (NA PREPIS)';frag.appendChild(h);
+ w.forEach(i=>{const d=document.createElement('div');const on=edItem&&edItem.tx.tmp&&edItem.tx.src===i.n;d.className='qi'+(on?' on':'');d.innerHTML='<b>'+esc(i.n)+'</b>'+esc(i.a)+'<br><span style="color:var(--mut)">Čaká na prepis'+(i.p!=='Normálna'?' · '+esc(i.p):'')+' · '+fmt(i.d).slice(3)+'</span>';d.onclick=()=>openManual(i);frag.appendChild(d)});
+ anchor?box.insertBefore(frag,anchor):box.appendChild(frag)};
+// stlpec Prepis v Diktovani: diktat v Na prepis bez prepisu
+const _tl5=txLink;txLink=function(i){if(!jobOf(i)&&i.f==='Prepis')return '<span class="txl" data-w="1" title="Otvoriť v karte Prepis a prepísať">📥 Čaká na prepis</span>';return _tl5(i)};
+$('#list').addEventListener('click',e=>{const t=e.target.closest('.txl[data-w]');if(!t)return;e.stopPropagation();const tr=t.closest('tr');const n=tr.children[1].textContent;const src=items.find(i=>!i.tx&&i.n===n);if(src){showView('prep');openManual(src)}},true);
+// kontextove menu diktatu: Presunut do
+const cm=document.createElement('div');cm.id='ctx';cm.className='ctx';cm.hidden=true;document.body.appendChild(cm);
+const st5=document.createElement('style');st5.textContent='.ctx{position:fixed;z-index:999;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(15,30,45,.18);padding:4px;min-width:210px;font-size:13px}.ctx div{padding:6px 12px;border-radius:5px;cursor:pointer;white-space:nowrap}.ctx div:hover{background:#eef4f8}.ctx .dis{color:#a8b3bd;cursor:default}.ctx .dis:hover{background:none}.ctx .sep{height:1px;background:var(--line);margin:4px 2px;padding:0}.ctx .mhd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);cursor:default;padding:6px 12px 2px}.ctx .mhd:hover{background:none}.ctx .sub{padding-left:28px}';document.head.appendChild(st5);
+function moveTo(it,k){if(sess===it){toast('Najprv ukončite diktát.');return}const from=it.f;it.f=k;if(k==='Prepis'){it.s='Čaká na prepis';it.h.push('Odovzdané Na prepis');setTimeout(()=>autoJob(it),50)}else it.h.push('Presunuté: '+(FN[k]||k));stopPlay();sel=null;flashK=k;render();toast('Presunuté do '+(FN[k]||k)+': '+it.n)}
+$('#list').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr');if(!tr||!tr.children[1])return;const n=tr.children[1].textContent;const it=items.find(i=>!i.tx&&i.n===n);if(!it)return;e.preventDefault();sel=it;render();
+ const dests=[];TREE.forEach(x=>{if(!x.k||x.work)return;dests.push([x.k,x.l,0]);(x.kids||[]).forEach(([k,l])=>{if(!k.startsWith('AI'))dests.push([k,l,1])})});
+ const j=jobOf(it);cm.innerHTML='<div data-a="play">▶ Prehrať</div><div data-a="tx" class="'+(j||it.f==='Prepis'?'':'dis')+'">✨ '+(j?'Otvoriť prepis':'Prepísať v karte Prepis')+'</div><div class="sep"></div><div class="mhd">Presunúť do</div>'+
+  dests.map(([k,l,sub])=>'<div data-k="'+k+'" class="'+(sub?'sub ':'')+(k===it.f?'dis':'')+'">'+(sub?'':(k==='Kôš'?'🗑 ':'📁 '))+esc(l)+(k===it.f?' (tu)':'')+'</div>').join('');
+ cm.hidden=false;const W=innerWidth,H=innerHeight;cm.style.left=Math.min(e.clientX,W-230)+'px';cm.style.top=Math.min(e.clientY,H-cm.offsetHeight-8)+'px';
+ cm.onclick=ev=>{const d=ev.target.closest('div');if(!d||d.classList.contains('dis')||d.classList.contains('mhd')||d.classList.contains('sep'))return;cm.hidden=true;
+  if(d.dataset.a==='play'){togglePlay();return}if(d.dataset.a==='tx'){if(j)openEditor(j);else{showView('prep');openManual(it)}return}if(d.dataset.k)moveTo(it,d.dataset.k)}});
+document.addEventListener('click',e=>{if(!cm.hidden&&!cm.contains(e.target))cm.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')cm.hidden=true});
 render();
 </script>
 </body>

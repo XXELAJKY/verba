@@ -26,6 +26,8 @@ public partial class MainWindow
         Prepis.ShowDictationRequested += ShowDictation;
         Prepis.TranscriptDone += OnTranscriptDone;
         Prepis.DescribeLocation = DescribeLocation;
+        Prepis.PendingDictations = LoadPrepisInbox;
+        Prepis.JobSaved += ScheduleLinks;
         RefreshLinks();
     }
 
@@ -45,43 +47,61 @@ public partial class MainWindow
         UpdateAiNodeCounts();
     }
 
+    /// <summary>Diktáty v „Na prepis“ (aj v podpriečinkoch): zdroj skupiny „Čaká na prepis“ v karte Prepis.</summary>
+    private List<DictationItem> LoadPrepisInbox()
+    {
+        try { return _storage.LoadDirectoryItems(S.PathOf("prepis"), "prepis", true); }
+        catch { return new(); }
+    }
+
+    /// <summary>Počet diktátov v „Na prepis“, ktoré ešte nemajú prepis.</summary>
+    private int WaitingCount() => LoadPrepisInbox().Count(i => _links.Find(i.Id, i.FileName) == null);
+
     private void ApplyLinks()
     {
-        foreach (var it in _items) it.TranscriptState = TranscriptLinks.StateLabel(_links.Find(it.Id, it.FileName));
+        foreach (var it in _items)
+        {
+            var j = _links.Find(it.Id, it.FileName);
+            it.TranscriptState = j == null && _folderKey == "prepis" ? "📥 Čaká na prepis" : TranscriptLinks.StateLabel(j);
+        }
     }
 
     // ---------- uzol ✨ Prepisy v strome ----------
-    private const string AiRoot = "ai", AiReview = "ai-review", AiDraft = "ai-draft", AiDone = "ai-done";
+    private const string AiRoot = "ai-", AiWaiting = "ai-waiting", AiReview = "ai-review", AiDraft = "ai-draft", AiDone = "ai-done";
 
-    private FolderNode BuildAiNode(HashSet<string> expanded)
+    /// <summary>Fázy prepisu pod uzlom „Na prepis“: jeden uzol pre diktáty na prepis aj ich prepisy.</summary>
+    private void AddPrepisStages(FolderNode prepis)
     {
-        var dir = S.Ai.WorkTranscriptsPath;
-        var n = new FolderNode { Key = AiRoot, Dir = dir, Title = "Prepisy", Icon = "✨", IsExpanded = expanded.Contains(AiRoot) || !expanded.Any() };
-        n.Children.Add(new FolderNode { Key = AiReview, Dir = dir, Title = "Na kontrolu", Icon = "", IsRoot = false });
-        n.Children.Add(new FolderNode { Key = AiDraft, Dir = dir, Title = "Rozpracované", Icon = "", IsRoot = false });
-        n.Children.Add(new FolderNode { Key = AiDone, Dir = S.Ai.FinishedTranscriptsPath, Title = "Hotové (02)", Icon = "", IsRoot = false });
-        return n;
+        var work = S.Ai.WorkTranscriptsPath;
+        var stages = new[]
+        {
+            new FolderNode { Key = AiWaiting, Dir = S.PathOf("prepis"), Title = "Čaká na prepis", Icon = "📥", IsRoot = false },
+            new FolderNode { Key = AiReview, Dir = work, Title = "Na kontrolu", Icon = "✨", IsRoot = false },
+            new FolderNode { Key = AiDraft, Dir = work, Title = "Rozpracované", Icon = "✎", IsRoot = false },
+            new FolderNode { Key = AiDone, Dir = S.Ai.FinishedTranscriptsPath, Title = "Hotové prepisy", Icon = "✓", IsRoot = false },
+        };
+        for (int i = 0; i < stages.Length; i++) prepis.Children.Insert(i, stages[i]);
     }
 
     private void UpdateAiNodeCounts()
     {
-        var ai = _tree.FirstOrDefault(r => r.Key == AiRoot);
-        if (ai == null) return;
+        var p = _tree.FirstOrDefault(r => r.Key == "prepis");
+        if (p == null || _ai == null) return;
         var (review, draft, done, busy) = TranscriptLinks.Counts(_jobs);
-        ai.Count = review + draft + busy;
-        foreach (var c in ai.Children)
-            c.Count = c.Key switch { AiReview => review, AiDraft => draft, AiDone => done, _ => 0 };
-        ai.Visible = S.Ai.AnyAvailable || _jobs.Count > 0;
+        var waiting = WaitingCount();
+        foreach (var c in p.Children)
+            if (IsAiNode(c)) c.Count = c.Key switch { AiWaiting => waiting, AiReview => review, AiDraft => draft + busy, AiDone => done, _ => 0 };
     }
 
     private static bool IsAiNode(FolderNode? n) => n != null && n.Key.StartsWith(AiRoot, StringComparison.Ordinal);
 
-    /// <summary>Klik na uzol Prepisy: prepne na kartu Prepis s daným filtrom; výber v strome sa vráti na priečinok diktátov.</summary>
+    /// <summary>Klik na fázu pod Na prepis: prepne na kartu Prepis s daným filtrom; výber v strome sa vráti na priečinok diktátov.</summary>
     private void OpenAiNode(FolderNode n)
     {
         var back = _node;
         OpenPrepis(null);
-        Prepis.ShowGroup(n.Key == AiDone ? TranscriptStatus.Done : n.Key == AiDraft ? TranscriptStatus.Draft : TranscriptStatus.Review);
+        if (n.Key == AiWaiting) Prepis.ShowWaiting();
+        else Prepis.ShowGroup(n.Key == AiDone ? TranscriptStatus.Done : n.Key == AiDraft ? TranscriptStatus.Draft : TranscriptStatus.Review);
         Dispatcher.BeginInvoke(() => { n.IsSelected = false; if (back != null) back.IsSelected = true; });
     }
 
@@ -98,7 +118,12 @@ public partial class MainWindow
     {
         if (it == null) { Msg("Najprv vyberte diktát."); return; }
         var j = _links.Find(it.Id, it.FileName);
-        if (j == null) { Msg("Diktát ešte nemá prepis. Vytvoríte ho tlačidlom ✨ Prepis alebo ✨ Dávka."); return; }
+        if (j == null)
+        {
+            if (TranscriptLinks.Locate(S, it.FullWavPath)?.Key == "prepis") { ShowTab(true); Prepis.ShowWaiting(it.Id); return; }
+            Msg("Diktát ešte nemá prepis. Presuňte ho do Na prepis (prepíšete ho ručne v karte Prepis) alebo použite ✨ Prepis / ✨ Dávka.");
+            return;
+        }
         if (IsRecording && _recording == it) { Msg("Najprv ukončite diktát."); return; }
         OpenPrepis(j.Id);
     }

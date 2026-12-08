@@ -69,6 +69,7 @@
             <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,7">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BtnAiNow" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Prepísať cez AI" Margin="0,0,6,0" Visibility="Collapsed" Click="BtnAiNow_Click" ToolTip="Diktát čaká na prepis: prepíše ho zvolená služba AI (inak píšte text ručne podľa nahrávky)"/>
                         <Button x:Name="BtnReAi" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Opraviť znova cez AI" Click="BtnReAi_Click" ToolTip="Poslať pôvodný prepis znova na opravu cez Claude (s aktuálnou šablónou a slovníkom)"/>
                         <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="💾 Uložiť" Margin="6,0,0,0" Click="BtnSaveDraft_Click" ToolTip="Uložiť rozpracovaný text (RTF) do 03_Rozpracovane (Ctrl+S)"/>
                         <Button x:Name="BtnExport" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Export ▾" Margin="6,0,0,0" Click="BtnExport_Click">
@@ -209,7 +210,7 @@
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
                         <TextBlock Text="✨" FontSize="30" HorizontalAlignment="Center" Foreground="{StaticResource Ai}"/>
                         <TextBlock x:Name="TxtEmpty" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Mut}" Margin="0,8,0,0"
-                                   Text="Vyberte prepis vľavo. Nový prepis vznikne po Ukončiť diktát v režime Diktát + AI alebo Diktát → AI, tlačidlom ✨ Prepis pri vybraných diktátoch, alebo cez ✨ Dávka."/>
+                                   Text="Vyberte vľavo diktát alebo prepis. Diktáty z Na prepis sú v skupine 📥 Čaká na prepis: prepíšete ich ručne (pedál, F9–F11) alebo tlačidlom ✨ Prepísať cez AI."/>
                     </StackPanel>
                 </Border>
             </Grid>

@@ -153,9 +153,9 @@ public partial class MainWindow : Window
                 }
                 catch { }
             }
+            if (key == "prepis" && _ai != null) { AddPrepisStages(n); n.IsExpanded = expanded.Contains(key) || expanded.Count == 0; }
             _tree.Add(n);
         }
-        if (_ai != null) _tree.Add(BuildAiNode(expanded));
         RefreshCounts();
         if (selKey != null) SelectNode(selKey, selDir);
     }
@@ -166,7 +166,7 @@ public partial class MainWindow : Window
         {
             if (IsAiNode(r)) continue;
             r.Count = _storage.Count(r.Dir, r.Key == "archive");
-            foreach (var c in r.Children) c.Count = _storage.Count(c.Dir, r.Key == "archive");
+            foreach (var c in r.Children) if (!IsAiNode(c)) c.Count = _storage.Count(c.Dir, r.Key == "archive");
             if (r.Key == "work") r.Visible = IsRecording || r.Count > 0;
             if (r.Key == "fons") r.Visible = S.FonsEnabled;
         }
@@ -497,6 +497,35 @@ public partial class MainWindow : Window
     private void TvFolders_Drop(object s, DragEventArgs e)
     {
         if (NodeFrom(e.OriginalSource) is not { } n || n.Key == "work" || IsAiNode(n) || e.Data.GetData("ViaVerbaItems") is not List<DictationItem> list) return;
+        MoveItemsTo(n, list);
+    }
+
+    /// <summary>Kontextové menu diktátu: podmenu Presunúť do so všetkými priečinkami a podpriečinkami.</summary>
+    private void ItemMenu_Opened(object s, RoutedEventArgs e)
+    {
+        MiMoveTo.Items.Clear();
+        foreach (var r in _tree.Where(r => r.Visible && r.Key != "work" && !IsAiNode(r)))
+        {
+            MiMoveTo.Items.Add(MoveItem(r, $"{r.Icon} {r.Title}".Trim()));
+            foreach (var c in r.Children.Where(c => !IsAiNode(c)))
+                MiMoveTo.Items.Add(MoveItem(c, "      " + c.Title));
+        }
+        MiMoveTo.IsEnabled = !IsRecording && _folderKey != "work" && SelectedMany().Count > 0;
+    }
+
+    private MenuItem MoveItem(FolderNode n, string header)
+    {
+        bool here = n.Key == _folderKey && string.Equals(FolderValidation.Norm(n.Dir), FolderValidation.Norm(_node?.Dir ?? ""), StringComparison.OrdinalIgnoreCase);
+        var mi = new MenuItem { Header = header, IsEnabled = !here && !(n.Key == "fons" && !S.FonsEnabled), FontWeight = n.IsRoot ? FontWeights.SemiBold : FontWeights.Normal };
+        mi.Click += (_, _) => MoveItemsTo(n, SelectedMany());
+        return mi;
+    }
+
+    /// <summary>Presun diktátov do priečinka (ťahaním myšou na strom aj z kontextového menu Presunúť do).</summary>
+    private void MoveItemsTo(FolderNode n, List<DictationItem> list)
+    {
+        if (list.Count == 0) return;
+        if (IsRecording && list.Any(i => i == _recording)) { Msg("Najprv ukončite diktát."); return; }
         _audio.StopAll();
         if (n.Key == "fons") { if (S.FonsEnabled) SendToFons(list); return; }
         int ok = 0;

@@ -49,8 +49,12 @@ public static class SttServices
         return (stt.Value, parts.Skip(1).Any(p => p.Equals("claude", StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>Prepis bez AI: prepisovateľka píše podľa nahrávky (pedál, F9–F11).</summary>
+    public const string ManualChoice = "manual";
+
     public static string ChoiceTitle(string code)
     {
+        if (code == ManualChoice) return "Ručný prepis";
         var p = ParseChoice(code); if (p == null) return code;
         return Title(p.Value.Stt) + (p.Value.Claude ? " + Claude" : "");
     }
