@@ -323,3 +323,64 @@ public class LocalWhisperTests
         Assert.Equal(new[] { "wlocal+claude", "wlocal" }, s.AvailableChoices());
     }
 }
+
+public class LiveChoiceTests
+{
+    private static byte[] Pcm(double seconds, short amp, int rate = 16000)
+    {
+        int n = (int)(seconds * rate); var b = new byte[n * 2];
+        for (int i = 0; i < n; i++) { short v = (short)(i % 2 == 0 ? amp : -amp); b[2 * i] = (byte)v; b[2 * i + 1] = (byte)(v >> 8); }
+        return b;
+    }
+
+    [Fact]
+    public void Chunker_SplitsOnPause_AndFlushes()
+    {
+        var c = new SpeechChunker(16000, 1);
+        var res = new List<float[]>();
+        var speech = Pcm(2, 3000); var silence = Pcm(1, 0);
+        res.AddRange(c.Add(speech, speech.Length));
+        Assert.Empty(res);
+        res.AddRange(c.Add(silence, silence.Length));
+        Assert.Single(res);
+        Assert.InRange(res[0].Length, 16000 * 2, 16000 * 3);
+        res.AddRange(c.Add(speech, speech.Length));
+        var last = c.Flush();
+        Assert.NotNull(last); Assert.Single(res);
+        Assert.Null(c.Flush());
+    }
+
+    [Fact]
+    public void Chunker_ResamplesTo16k_AndCapsLength()
+    {
+        var c = new SpeechChunker(48000, 1) { MaxChunkSeconds = 5 };
+        var speech = Pcm(12, 3000, 48000);
+        var res = c.Add(speech, speech.Length);
+        Assert.Equal(2, res.Count);
+        Assert.All(res, r => Assert.InRange(r.Length, 16000 * 5 - 10, 16000 * 5 + 10));
+    }
+
+    [Fact]
+    public void Chunker_IgnoresLongSilence()
+    {
+        var c = new SpeechChunker(16000, 1);
+        var silence = Pcm(30, 0);
+        Assert.Empty(c.Add(silence, silence.Length));
+        Assert.Null(c.Flush());
+    }
+
+    [Fact]
+    public void LiveChoices_AzureAndLocalWhisper()
+    {
+        Assert.Equal(new[] { "azure+claude", "wlocal+claude", "azure", "wlocal" }, AiSettings.AllChoices(true));
+        Assert.Contains("whisper+claude", AiSettings.AllChoices(false));
+        var s = new AiSettings { VerifiedWhisperLocal = true, LiveChoice = "azure+claude" };
+        Assert.Equal(new[] { "wlocal" }, s.AvailableLiveChoices());
+        Assert.Equal("wlocal", s.EffectiveLiveChoice());
+        Assert.False(s.IsChoiceAvailable("wlocal+claude"));
+        s.VerifiedClaude = true;
+        Assert.True(s.IsChoiceAvailable("wlocal+claude"));
+        s.HiddenCombos.Add("wlocal+claude");
+        Assert.False(s.IsChoiceAvailable("wlocal+claude"));
+    }
+}

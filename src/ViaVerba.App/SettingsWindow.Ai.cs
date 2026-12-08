@@ -122,8 +122,7 @@ public partial class SettingsWindow
 
         // --- diktovanie ---
         h.Children.Add(Head("Diktovanie s AI"));
-        Check(h, "Po živom prepise poslať text na opravu cez Claude", ai.LiveCorrectAfter, v => ai.LiveCorrectAfter = v);
-        h.Children.Add(Note("Druh diktátu (klasický, Diktát + AI, Diktát → AI) sa volí šípkou ▾ pri tlačidle Nový diktát. Ak sa v nahrávke prepisovalo alebo vkladalo, po ukončení sa prepis urobí znova zo súboru."));
+        h.Children.Add(Note("Druh diktátu aj službu volíte šípkou ▾ pri tlačidle Nový diktát: Diktát + AI (prepis po ukončení: Azure, Whisper API alebo Whisper v PC, s opravou Claude alebo bez) a Diktát → AI (živý prepis: Azure Speech v reálnom čase alebo Whisper v PC po úsekoch). Ak sa v nahrávke prepisovalo alebo vkladalo, po ukončení sa prepis urobí znova zo súboru."));
 
         // --- GDPR ---
         h.Children.Add(Head("GDPR"));

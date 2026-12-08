@@ -16,7 +16,7 @@ namespace ViaVerba;
 public partial class MainWindow
 {
     private AiServices _ai = null!;
-    private LiveTranscriber? _live;
+    private ILiveTranscriber? _live;
     private string? _liveError;
     private DictationMode _sessionMode = DictationMode.Classic;
     private bool _prepisTab;
@@ -150,24 +150,75 @@ public partial class MainWindow
     }
 
     // ---------- delené tlačidlo Nový diktát ----------
+    /// <summary>Ponuka: druh diktátu a pri AI aj služba (synchronizované s pásom AI). Neoverené služby sú sivé.</summary>
     private void BtnNewArrow_Click(object s, RoutedEventArgs e)
     {
         var m = new ContextMenu { PlacementTarget = BdNewSplit, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        void Add(DictationMode mode, string title, string sub, bool enabled, string why)
+        var mode = EffectiveMode;
+
+        MenuItem Item(string title, string sub, bool isChecked, bool enabled, Brush fg, Action click, double indent = 0, bool bold = true)
+        {
+            var hd = new StackPanel { Margin = new Thickness(indent, 0, 0, 0) };
+            hd.Children.Add(new TextBlock { Text = title, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, Foreground = enabled ? fg : (Brush)FindResource("Mut") });
+            if (sub.Length > 0) hd.Children.Add(new TextBlock { Text = sub, FontSize = 11.5, Foreground = (Brush)FindResource("Mut") });
+            var mi = new MenuItem { Header = hd, IsCheckable = true, IsChecked = isChecked, IsEnabled = enabled, StaysOpenOnClick = false };
+            mi.Click += (_, _) => click();
+            m.Items.Add(mi);
+            return mi;
+        }
+        void Section(string title, string sub)
         {
             var hd = new StackPanel();
-            hd.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Foreground = mode == DictationMode.Classic ? (Brush)FindResource("Ink") : AiBrush });
-            hd.Children.Add(new TextBlock { Text = enabled ? sub : why, FontSize = 11.5, Foreground = (Brush)FindResource("Mut") });
-            var mi = new MenuItem { Header = hd, IsCheckable = true, IsChecked = S.Ai.DictationMode == mode, IsEnabled = enabled };
-            mi.Click += (_, _) => { S.Ai.DictationMode = mode; _settingsService.Save(S); UpdateNewButton(); Msg($"Druh diktátu: {title}"); };
-            m.Items.Add(mi);
+            hd.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Foreground = AiBrush });
+            hd.Children.Add(new TextBlock { Text = sub, FontSize = 11.5, Foreground = (Brush)FindResource("Mut") });
+            m.Items.Add(new MenuItem { Header = hd, IsEnabled = false });
         }
-        Add(DictationMode.Classic, "● Nový diktát", "klasicky, ako doteraz", true, "");
-        Add(DictationMode.RecordThenAi, "● Diktát + AI", "po Ukončiť diktát: prepis, oprava Claude, kontrola v karte Prepis", S.Ai.AnyAvailable, "najprv nastavte a overte služby AI (Nastavenia → AI)");
-        Add(DictationMode.LiveAi, "● Diktát → AI", "živý prepis počas diktovania (Azure Speech), po ukončení oprava Claude", S.Ai.LiveAvailable, "potrebuje overenú službu Azure Speech (Nastavenia → AI)");
+        string Note(string code, bool live)
+        {
+            var p = SttServices.ParseChoice(code)!.Value;
+            if (!S.Ai.IsChoiceAvailable(code))
+                return !S.Ai.IsVerified(p.Stt) ? "nastaviť a overiť v Nastaveniach AI" : p.Claude && !S.Ai.VerifiedClaude ? "nastaviť a overiť Claude v Nastaveniach AI" : "skryté v Nastaveniach AI";
+            var parts = new List<string>();
+            if (!p.Claude) parts.Add("bez opravy Claude");
+            if (p.Stt == SttService.WhisperLocal) parts.Add(live ? "po úsekoch, zvuk neopustí počítač" : "zvuk neopustí počítač");
+            if (p.Stt == SttService.Whisper) parts.Add("cloud OpenAI");
+            return string.Join(" · ", parts);
+        }
+
+        Item("● Nový diktát", "klasicky, ako doteraz", mode == DictationMode.Classic, true, (Brush)FindResource("Ink"), () => SetMode(DictationMode.Classic, null));
+
+        m.Items.Add(new Separator());
+        Section("● Diktát + AI", "prepis po Ukončiť diktát, oprava Claude, kontrola v karte Prepis");
+        var cur = S.Ai.EffectiveChoice();
+        foreach (var code in AiSettings.AllChoices(false))
+            Item(SttServices.ChoiceTitle(code), Note(code, false), mode == DictationMode.RecordThenAi && code == cur, S.Ai.IsChoiceAvailable(code), AiBrush,
+                () => SetMode(DictationMode.RecordThenAi, code), 14, false);
+
+        m.Items.Add(new Separator());
+        Section("● Diktát → AI", "živý prepis počas diktovania, po ukončení oprava Claude");
+        var curLive = S.Ai.EffectiveLiveChoice();
+        foreach (var code in AiSettings.AllChoices(true))
+            Item(SttServices.ChoiceTitle(code), Note(code, true), mode == DictationMode.LiveAi && code == curLive, S.Ai.IsChoiceAvailable(code), AiBrush,
+                () => SetMode(DictationMode.LiveAi, code), 14, false);
+
         m.Items.Add(new Separator());
         var set = new MenuItem { Header = "Nastavenia AI…" }; set.Click += (_, _) => OpenOptions(5); m.Items.Add(set);
         m.IsOpen = true;
+    }
+
+    private void SetMode(DictationMode mode, string? choice)
+    {
+        S.Ai.DictationMode = mode;
+        if (mode == DictationMode.RecordThenAi && choice != null) S.Ai.SelectedChoice = choice;
+        if (mode == DictationMode.LiveAi && choice != null) S.Ai.LiveChoice = choice;
+        _settingsService.Save(S);
+        UpdateAiUi();   // zosynchronizuje aj pás AI
+        Msg(mode switch
+        {
+            DictationMode.RecordThenAi => "Druh diktátu: Diktát + AI · " + SttServices.ChoiceTitle(S.Ai.EffectiveChoice() ?? ""),
+            DictationMode.LiveAi => "Druh diktátu: Diktát → AI (živý prepis) · " + SttServices.ChoiceTitle(S.Ai.EffectiveLiveChoice() ?? ""),
+            _ => "Druh diktátu: klasický"
+        });
     }
 
     private DictationMode EffectiveMode => S.Ai.DictationMode switch
@@ -182,7 +233,7 @@ public partial class MainWindow
         var m = EffectiveMode;
         TxtNewBig.Text = m switch { DictationMode.RecordThenAi => "● Diktát + AI", DictationMode.LiveAi => "● Diktát → AI", _ => "● Nový diktát" };
         TxtNewSub.Visibility = m == DictationMode.Classic ? Visibility.Collapsed : Visibility.Visible;
-        TxtNewSub.Text = m == DictationMode.LiveAi ? "živý prepis" : SttServices.ChoiceTitle(S.Ai.EffectiveChoice() ?? "");
+        TxtNewSub.Text = m == DictationMode.LiveAi ? "živo · " + SttServices.ChoiceTitle(S.Ai.EffectiveLiveChoice() ?? "") : SttServices.ChoiceTitle(S.Ai.EffectiveChoice() ?? "");
         BdNewSplit.Background = m == DictationMode.Classic ? (Brush)FindResource("Rec") : AiBrush;
         BtnNewBig.ToolTip = m switch
         {
@@ -193,23 +244,38 @@ public partial class MainWindow
     }
 
     // ---------- zivy prepis ----------
+    private string? _liveChoice;
+
     private void StartLiveIfNeeded()
     {
         _sessionMode = EffectiveMode;
-        _liveError = null;
+        _liveError = null; _liveChoice = null;
         LivePane.Visibility = Visibility.Collapsed; TxtLive.Text = "";
         if (_sessionMode != DictationMode.LiveAi) return;
-        var key = AiKeyStore.Get(AiKeyStore.Azure);
-        if (key == null) { _liveError = "chýba kľúč Azure"; return; }
+        var choice = S.Ai.EffectiveLiveChoice();
+        var stt = SttServices.ParseChoice(choice)?.Stt;
+        if (choice == null || stt == null) { _sessionMode = DictationMode.RecordThenAi; return; }
+        _liveChoice = choice;
         try
         {
             var fmt = _audio.SessionFormat;
-            _live = new LiveTranscriber(key, S.Ai.AzureRegion, S.Ai.AzureLanguage, fmt?.SampleRate ?? S.SampleRate, fmt?.Channels ?? S.Channels);
+            int rate = fmt?.SampleRate ?? S.SampleRate, ch = fmt?.Channels ?? S.Channels;
+            if (stt == SttService.WhisperLocal)
+            {
+                _live = new LocalLiveTranscriber(new LocalWhisperEngine(S.Ai, () => LocalWhisperComponents.BuildPrompt(_ai.Templates.Data.Dictionary)), rate, ch);
+                TxtLiveHead.Text = "● Živý prepis · Whisper v PC (po úsekoch, zvuk neopustí počítač)";
+            }
+            else
+            {
+                var key = AiKeyStore.Get(AiKeyStore.Azure);
+                if (key == null) { _liveError = "chýba kľúč Azure"; return; }
+                _live = new LiveTranscriber(key, S.Ai.AzureRegion, S.Ai.AzureLanguage, rate, ch);
+                TxtLiveHead.Text = $"● Živý prepis · Azure Speech ({S.Ai.AzureLanguage}, {S.Ai.AzureRegion})";
+            }
             _live.TextChanged += (f, p) => Dispatcher.BeginInvoke(() => ShowLive(f, p));
             _live.Error += err => Dispatcher.BeginInvoke(() => { _liveError = err; TxtLiveHead.Text = "● Živý prepis prerušený: " + err; Msg(err + " · po ukončení sa nahrávka prepíše zo súboru."); });
             _audio.AudioCaptured += PushLive;
             LivePane.Visibility = Visibility.Visible;
-            TxtLiveHead.Text = $"● Živý prepis · Azure Speech ({S.Ai.AzureLanguage}, {S.Ai.AzureRegion})";
             _ = _live.StartAsync().ContinueWith(t => { if (t.IsFaulted) Dispatcher.BeginInvoke(() => { _liveError = t.Exception?.GetBaseException().Message; TxtLiveHead.Text = "● Živý prepis sa nespustil: " + _liveError; }); });
             _mini?.SetLive("", "");
         }
@@ -241,19 +307,20 @@ public partial class MainWindow
     private async void StartAiAfterFinish(DictationItem it, DictationMode mode, Task<string?> liveText, bool editedInside)
     {
         if (mode == DictationMode.Classic) { await liveText; return; }
-        var choice = S.Ai.EffectiveChoice();
+        var liveChoice = _liveChoice;
+        var choice = mode == DictationMode.LiveAi && liveChoice != null ? liveChoice : S.Ai.EffectiveChoice();
         if (choice == null) { Msg("AI nie je nastavené: diktát je uložený bez prepisu."); return; }
         var j = NewJob(it, choice);
         if (mode == DictationMode.LiveAi)
         {
+            if (S.Ai.LiveAvailable) Msg("Dokončujem živý prepis…");
             var text = await liveText;
             if (!editedInside && _liveError == null && !string.IsNullOrWhiteSpace(text))
             {
                 j.Live = true; j.RawText = text.Trim();
-                j.Choice = S.Ai.LiveCorrectAfter && S.Ai.VerifiedClaude ? "azure+claude" : "azure";
-                j.AddHistory("Živý prepis", "Azure Speech");
+                j.AddHistory("Živý prepis", SttServices.Title(SttServices.ParseChoice(choice)!.Value.Stt));
             }
-            else if (S.Ai.VerifiedAzure) j.Choice = S.Ai.VerifiedClaude ? "azure+claude" : "azure";   // nahrávka bola upravovaná: prepis zo súboru
+            // inak (nahrávka sa upravovala alebo živý prepis zlyhal): prepis zo súboru tou istou službou
             LivePane.Visibility = Visibility.Collapsed;
         }
         it.AddHistory(j.Live ? "Živý prepis AI" : "Prepis cez AI", SttServices.ChoiceTitle(j.Choice));

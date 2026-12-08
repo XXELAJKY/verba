@@ -10,7 +10,16 @@ namespace ViaVerba.Services;
 /// Živý prepis počas diktovania: Azure Speech real-time (sk-SK, región v EÚ). Zvuk sa posiela z toho istého nahrávania,
 /// ktoré ide do WAV (PushAudioInputStream, PCM 16 bit). Text sa skladá z hotových viet a rozpracovaného úseku.
 /// </summary>
-public sealed class LiveTranscriber : IDisposable
+public interface ILiveTranscriber : IDisposable
+{
+    event Action<string, string>? TextChanged;
+    event Action<string>? Error;
+    Task StartAsync();
+    void Push(byte[] buffer, int count);
+    Task<string> StopAsync();
+}
+
+public sealed class LiveTranscriber : ILiveTranscriber
 {
     private readonly SpeechRecognizer _rec;
     private readonly PushAudioInputStream _push;

@@ -89,6 +89,12 @@ public sealed class LocalWhisperEngine : ISttClient
         return await RunAsync(samples, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Prepis úseku (16 kHz mono) – živý prepis po úsekoch.</summary>
+    public Task<string> TranscribeSamplesAsync(float[] samples, CancellationToken ct) => RunAsync(samples, ct);
+
+    /// <summary>Načíta model vopred (prvý úsek živého prepisu by inak čakal).</summary>
+    public Task WarmUpAsync() => Task.Run(async () => { await Gate.WaitAsync(); try { Factory(); } finally { Gate.Release(); } });
+
     private async Task<string> RunAsync(float[] samples, CancellationToken ct)
     {
         await Gate.WaitAsync(ct).ConfigureAwait(false);   // jeden prepis naraz: počítač ho zaťaží naplno

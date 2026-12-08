@@ -43,8 +43,10 @@ public class AiSettings
     public DictationMode DictationMode { get; set; } = DictationMode.Classic;
     /// <summary>Zvolená služba alebo kombinácia, napr. "azure+claude".</summary>
     public string SelectedChoice { get; set; } = "azure+claude";
-    /// <summary>Po ukončení živého prepisu poslať text na opravu cez Claude.</summary>
+    /// <summary>Staré nastavenie (0.8.0): nahradené LiveChoice.</summary>
     public bool LiveCorrectAfter { get; set; } = true;
+    /// <summary>Služba živého prepisu (Diktát → AI): azure+claude, azure, wlocal+claude, wlocal.</summary>
+    public string LiveChoice { get; set; } = "azure+claude";
 
     // Dávka
     public int BatchConcurrency { get; set; } = 2;
@@ -93,7 +95,32 @@ public class AiSettings
     }
 
     public bool AnyAvailable => AvailableChoices().Count > 0;
-    public bool LiveAvailable => VerifiedAzure;
+
+    /// <summary>Služby, ktoré vedia živý prepis (Azure real-time, Whisper v PC po úsekoch).</summary>
+    public static readonly SttService[] LiveServices = { SttService.Azure, SttService.WhisperLocal };
+
+    /// <summary>Všetky voľby pre ponuku (aj neoverené, tie sa ukážu sivé): kombinácie s Claude, potom bez opravy.</summary>
+    public static List<string> AllChoices(bool live)
+    {
+        var svc = live ? LiveServices : SttServices.All.Where(SttServices.IsImplemented).ToArray();
+        return svc.Select(SttServices.ComboCode).Concat(svc.Select(SttServices.Code)).ToList();
+    }
+
+    /// <summary>Voľba je teraz použiteľná: služba overená, pri kombinácii aj Claude, a kombinácia nie je skrytá.</summary>
+    public bool IsChoiceAvailable(string code)
+    {
+        var p = SttServices.ParseChoice(code); if (p == null) return false;
+        if (!SttServices.IsImplemented(p.Value.Stt) || !IsVerified(p.Value.Stt)) return false;
+        return !p.Value.Claude || (VerifiedClaude && !HiddenCombos.Contains(code));
+    }
+
+    public List<string> AvailableLiveChoices() => AllChoices(true).Where(IsChoiceAvailable).ToList();
+    public bool LiveAvailable => AvailableLiveChoices().Count > 0;
+    public string? EffectiveLiveChoice()
+    {
+        var all = AvailableLiveChoices();
+        return all.Contains(LiveChoice) ? LiveChoice : all.FirstOrDefault();
+    }
 
     /// <summary>Platná voľba: zvolená, ak je dostupná; inak prvá dostupná.</summary>
     public string? EffectiveChoice()
