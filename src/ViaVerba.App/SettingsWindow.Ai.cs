@@ -101,8 +101,9 @@ public partial class SettingsWindow
         KeyRow(h, AiKeyStore.Whisper, "Kľúč OpenAI");
         h.Children.Add(Note("≈ 0,006 $ za minútu. GDPR treba pred nasadením overiť (zmluva DPA, spracovanie v EÚ). Súbory nad 25 MB sa rozdelia."));
 
-        h.Children.Add(new TextBlock { Text = "Whisper v PC (lokálne) a NEWTON Dictate", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
-        h.Children.Add(Note("Vo Via.Scripta už sú; do Via.Verba sa doplnia pri zlúčení (Whisper v PC potrebuje model 1,6 GB a výkonný počítač, NEWTON čaká na overenie rozhrania)."));
+        BuildLocalWhisper(h);
+        h.Children.Add(new TextBlock { Text = "NEWTON Dictate", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+        h.Children.Add(Note("Vo Via.Scripta je cez most NewtonDictateBridge; do Via.Verba sa doplní po overení rozhrania NEWTON."));
 
         // --- oprava ---
         h.Children.Add(Head("Oprava textu (Claude)"));
@@ -146,6 +147,8 @@ public partial class SettingsWindow
                 else if (typed) SetVerified(svc, false);
                 if (!AiKeyStore.Has(svc)) SetVerified(svc, false);
             }
+            if (_localTested) ai.VerifiedWhisperLocal = true;
+            if (!LocalWhisperComponents.IsModelInstalled(ai.WhisperLocalModel)) ai.VerifiedWhisperLocal = false;
             if (!ai.AvailableChoices().Contains(ai.SelectedChoice) && ai.EffectiveChoice() is { } c) ai.SelectedChoice = c;
         });
     }

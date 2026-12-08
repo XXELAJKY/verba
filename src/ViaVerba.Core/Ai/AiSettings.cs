@@ -20,6 +20,12 @@ public class AiSettings
     public string AzureLanguage { get; set; } = "sk-SK";
     public string WhisperLanguage { get; set; } = "sk";
     public string WhisperModel { get; set; } = "whisper-1";
+    /// <summary>Whisper v PC: model (large-v3-turbo, large-v3-turbo-q5_0, medium, small), grafická karta, počet vlákien (0 = automaticky).</summary>
+    public string WhisperLocalModel { get; set; } = "large-v3-turbo";
+    public bool WhisperLocalGpu { get; set; } = true;
+    public int WhisperLocalThreads { get; set; }
+    /// <summary>Výsledok posledného testu rýchlosti (na zobrazenie), napr. "30 s za 12 s · CPU".</summary>
+    public string? WhisperLocalBenchmark { get; set; }
 
     // Oprava
     public string ClaudeModel { get; set; } = ClaudeModels.Opus;

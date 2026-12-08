@@ -95,7 +95,8 @@ Podľa návrhu `docs/ai-navrh.md` a handoffu Via.Scripta (rovnaké kódy služie
 - **⇥ Do NIS**: okno sa zmenší, pruh vždy navrchu; klik do poľa v NIS a **Ctrl+Alt+V** vloží text (po častiach alebo celý, voliteľne Tab medzi časťami; schránka alebo písanie znak po znaku). Nastavenia v Integráciách.
 - **Nastavenia → ✨ AI**: kľúče (DPAPI, `%LOCALAPPDATA%\ViaVerba\ai-keys.dat`), test a stav Nenastavené / Neoverené / Overené, región Azure (EÚ), model Claude (Opus 5.5 predvolený, Sonnet, Haiku), skrytie kombinácií, anonymizácia (predvolene zapnutá), koreň výstupov. **Šablóny a slovník**: šablóny (časti, autor, typ práce), normálne nálezy, slovník pre Claude, návrhy zo samoučenia.
 - Claude sa volá priamo cez HTTP (Messages API, adaptive thinking, effort medium – pri Haiku bez neho, max_tokens 32000, JSON schéma `sections` / `changes`). Živý prepis cez Microsoft Speech SDK.
-- **Zatiaľ nie je**: Whisper v PC a NEWTON Dictate (sú vo Via.Scripta, doplnia sa pri zlúčení), dávkový prepis Azure (lacnejší), kontrola pravopisu v editore, napojenie na `ViaScripta.Core` (Via.Verba ostáva na .NET 8).
+- **Whisper v PC** (Whisper.net 1.9.1): Nastavenia → ✨ AI → Inštalovať model (large-v3-turbo 1,6 GB predvolený, komprimovaný 0,6 GB, medium, small) do `%LOCALAPPDATA%\ViaVerba\whisper`; procesorová knižnica je v programe, GPU súčasti NVIDIA CUDA (12/13) sa stiahnu na požiadanie; Test (30 s) ukáže rýchlosť a službu overí. Slovník sa posiela Whisperu ako úvodná výzva. Zvuk neopustí počítač.
+- **Zatiaľ nie je**: NEWTON Dictate (je vo Via.Scripta, doplní sa po overení rozhrania), živý prepis cez Whisper v PC, dávkový prepis Azure (lacnejší), kontrola pravopisu v editore, napojenie na `ViaScripta.Core` (Via.Verba ostáva na .NET 8).
 
 ## Verzie
 

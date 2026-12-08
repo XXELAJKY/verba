@@ -79,6 +79,7 @@ public class AiServices : IAiContext
     {
         SttService.Azure when AiKeyStore.Get(AiKeyStore.Azure) is { } k => new AzureSpeechClient(k, Settings.AzureRegion, Settings.AzureLanguage),
         SttService.Whisper when AiKeyStore.Get(AiKeyStore.Whisper) is { } k => new WhisperApiClient(k, Settings.WhisperModel, Settings.WhisperLanguage),
+        SttService.WhisperLocal when LocalWhisperComponents.IsModelInstalled(Settings.WhisperLocalModel) => new LocalWhisperEngine(Settings, () => LocalWhisperComponents.BuildPrompt(Templates.Data.Dictionary)),
         _ => null
     };
 

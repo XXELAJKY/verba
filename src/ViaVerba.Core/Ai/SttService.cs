@@ -35,8 +35,8 @@ public static class SttServices
     /// <summary>Zvuk opúšťa počítač (cloud).</summary>
     public static bool IsCloud(SttService s) => s is SttService.Azure or SttService.Whisper;
 
-    /// <summary>Služba je v tejto verzii Via.Verba naprogramovaná (NEWTON a Whisper v PC zatiaľ nie).</summary>
-    public static bool IsImplemented(SttService s) => s is SttService.Azure or SttService.Whisper;
+    /// <summary>Služba je v tejto verzii Via.Verba naprogramovaná (NEWTON zatiaľ nie).</summary>
+    public static bool IsImplemented(SttService s) => s is SttService.Azure or SttService.Whisper or SttService.WhisperLocal;
 
     public static string ComboCode(SttService s) => Code(s) + "+claude";
 

@@ -266,3 +266,60 @@ public class AiTests
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
 }
+
+public class LocalWhisperTests
+{
+    private const string Targets = """
+    <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+      <ItemGroup>
+        <None Visible="false" Include="$(MSBuildThisFileDirectory)win-x64\whisper.dll"><TargetPath>runtimes/cuda/win-x64/whisper.dll</TargetPath></None>
+        <None Visible="false" Include="$(MSBuildThisFileDirectory)win-x64\ggml-cuda-whisper.dll"><TargetPath>runtimes/cuda/win-x64/ggml-cuda-whisper.dll</TargetPath></None>
+        <None Visible="false" Include="$(MSBuildThisFileDirectory)linux-x64\libwhisper.so"><TargetPath>runtimes/cuda/linux-x64/libwhisper.so</TargetPath></None>
+      </ItemGroup>
+    </Project>
+    """;
+
+    [Fact]
+    public void ParseTargets_MapsEntriesToRuntimeFolders()
+    {
+        var t = LocalWhisperComponents.ParseTargets(Targets);
+        Assert.Equal(3, t.Count);
+        Assert.Contains(("build/win-x64/whisper.dll", "runtimes/cuda/win-x64/whisper.dll"), t);
+    }
+
+    [Fact]
+    public void ExtractRuntime_OnlyWindowsFilesIntoRoot()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vv-wl-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var pkg = Path.Combine(dir, "p.nupkg");
+            using (var z = ZipFile.Open(pkg, ZipArchiveMode.Create))
+            {
+                void Add(string n, string c) { using var w = new StreamWriter(z.CreateEntry(n).Open()); w.Write(c); }
+                Add("build/Whisper.net.Runtime.Cuda.Windows.targets", Targets);
+                Add("build/win-x64/whisper.dll", "a"); Add("build/win-x64/ggml-cuda-whisper.dll", "b"); Add("build/linux-x64/libwhisper.so", "c");
+            }
+            var root = Path.Combine(dir, "root");
+            Assert.Equal(2, LocalWhisperComponents.ExtractRuntime(pkg, root));
+            Assert.True(File.Exists(Path.Combine(root, "runtimes", "cuda", "win-x64", "whisper.dll")));
+            Assert.False(Directory.Exists(Path.Combine(root, "runtimes", "cuda", "linux-x64")));
+            var old = LocalWhisperComponents.Root;
+            try { LocalWhisperComponents.Root = root; Assert.True(LocalWhisperComponents.IsGpuRuntimeInstalled()); Assert.False(LocalWhisperComponents.IsModelInstalled("small")); }
+            finally { LocalWhisperComponents.Root = old; }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ModelsAndPrompt()
+    {
+        Assert.Equal("ggml-large-v3-turbo.bin", LocalWhisperComponents.Model("neznamy").FileName);
+        Assert.Equal("Whisper.net.Runtime.Cuda12.Windows", LocalWhisperComponents.CudaPackage(12));
+        var p = LocalWhisperComponents.BuildPrompt(new[] { new DictionaryEntry { Term = "cé té", Correct = "CT" }, new DictionaryEntry { Term = "hílus" } });
+        Assert.Contains("CT", p); Assert.Contains("hílus", p);
+        var s = new AiSettings { VerifiedWhisperLocal = true, VerifiedClaude = true };
+        Assert.Equal(new[] { "wlocal+claude", "wlocal" }, s.AvailableChoices());
+    }
+}
