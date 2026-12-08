@@ -102,6 +102,9 @@ public class AppSettings
         if (RetentionDays > 0 && RetentionDays != 30) Policy("finished").ArchiveAfterDays = RetentionDays;
     }
 
+    /// <summary>Nastavenia AI (prepis, oprava cez Claude, dávka, odovzdanie do NIS). Kľúče sú v ai-keys.dat (DPAPI).</summary>
+    public ViaVerba.Ai.AiSettings Ai { get; set; } = new();
+
     public int RetentionDays { get; set; } = 30;
     public int SeekStepSeconds { get; set; } = 3;
     public string SelectedMicModel { get; set; } = "Olympus/OM System RecMic II (RM-4xxx)";
