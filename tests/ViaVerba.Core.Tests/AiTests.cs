@@ -384,3 +384,54 @@ public class LiveChoiceTests
         Assert.False(s.IsChoiceAvailable("wlocal+claude"));
     }
 }
+
+public class PedalAndVersionTests
+{
+    [Fact]
+    public void Pedal_AssignAndMap_HoldMode()
+    {
+        var p = new ViaVerba.Hid.PedalSettings();
+        Assert.Null(p.Assign(1, 0x02, ViaVerba.Hid.PedalAction.Play));
+        Assert.Null(p.Assign(1, 0x01, ViaVerba.Hid.PedalAction.Rewind));
+        Assert.Equal(ViaVerba.Hid.PedalAction.Rewind, p.Assign(1, 0x01, ViaVerba.Hid.PedalAction.FastForward));   // ten istý pedál dostal novú funkciu
+        Assert.Equal(2, p.Bindings.Count);
+        Assert.True(p.IsConfigured);
+        var m = new ViaVerba.Hid.PedalMapper(p.Bindings);
+        Assert.Empty(m.Process(new byte[] { 0, 0 }));
+        var down = m.Process(new byte[] { 0, 0x02 });
+        Assert.Equal(new ViaVerba.Hid.PedalEvent(ViaVerba.Hid.PedalAction.Play, true), Assert.Single(down));
+        var up = m.Process(new byte[] { 0, 0x00 });
+        Assert.False(Assert.Single(up).Pressed);
+        Assert.Equal(ViaVerba.Hid.PlayerCommand.Play, ViaVerba.Hid.PedalLogic.Translate(ViaVerba.Hid.PedalAction.Play, true, true));
+        Assert.Equal(ViaVerba.Hid.PlayerCommand.Pause, ViaVerba.Hid.PedalLogic.Translate(ViaVerba.Hid.PedalAction.Play, false, true));
+        Assert.Equal(ViaVerba.Hid.PlayerCommand.Toggle, ViaVerba.Hid.PedalLogic.Translate(ViaVerba.Hid.PedalAction.Play, true, false));
+        Assert.Null(ViaVerba.Hid.PedalLogic.Translate(ViaVerba.Hid.PedalAction.Play, false, false));
+    }
+
+    [Fact]
+    public void Versions_NeverOverwrite()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vv-ver-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var a = Path.Combine(dir, "Novak_Jan.docx"); File.WriteAllText(a, "x");
+            var v2 = TranscriptStore.NextVersionPath(a);
+            Assert.EndsWith("Novak_Jan_v2.docx", v2);
+            File.WriteAllText(v2, "x");
+            Assert.EndsWith("Novak_Jan_v3.docx", TranscriptStore.NextVersionPath(a));
+            Assert.EndsWith("Novak_Jan_v3.docx", TranscriptStore.NextVersionPath(v2));
+        }
+        finally { Directory.Delete(dir, true); }
+        Assert.Equal("Novak_Jan", TranscriptStore.FileNameFor("MUDr. Ján Novák", "x"));
+    }
+
+    [Fact]
+    public void Shortcuts()
+    {
+        var d = TemplateData.Defaults();
+        Assert.Equal("Hrudník PA – normálny", d.FindShortcut(";HRUD")!.Name);
+        Assert.Null(d.FindShortcut(";nic"));
+        Assert.Null(d.FindShortcut(";"));
+    }
+}

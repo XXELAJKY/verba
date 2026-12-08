@@ -13,7 +13,10 @@ public sealed class TranscriptPlayer : IDisposable
     private double _speed = 1.0;
     public string? File { get; private set; }
     public bool Playing => _out?.PlaybackState == PlaybackState.Playing;
-    public bool BackOnResume { get; set; } = true;
+    /// <summary>Pri pauze krok späť (s), aby bolo počuť posledné slovo znova (ako vo Via.Scripta).</summary>
+    public double BackOnPauseSeconds { get; set; } = 2;
+    /// <summary>O koľko sa posledná pauza vrátila (na zobrazenie „Pauza (−2 s)“).</summary>
+    public double LastBack { get; private set; }
     public Func<int> OutputDevice { get; set; } = () => -1;
     public event Action? StateChanged;
 
@@ -32,8 +35,14 @@ public sealed class TranscriptPlayer : IDisposable
     public void Toggle()
     {
         if (_reader == null) return;
-        if (Playing) { _out!.Pause(); StateChanged?.Invoke(); return; }
-        if (BackOnResume && _reader.CurrentTime > TimeSpan.Zero) Seek(-2);
+        if (Playing) { Pause(); return; }
+        Play();
+    }
+
+    public void Play()
+    {
+        if (_reader == null || Playing) return;
+        LastBack = 0;
         if (_reader.CurrentTime >= _reader.TotalTime - TimeSpan.FromMilliseconds(100)) _reader.CurrentTime = TimeSpan.Zero;
         if (_out == null)
         {
@@ -46,7 +55,20 @@ public sealed class TranscriptPlayer : IDisposable
         StateChanged?.Invoke();
     }
 
-    public void Pause() { if (Playing) { _out!.Pause(); StateChanged?.Invoke(); } }
+    public void Pause()
+    {
+        if (!Playing) return;
+        _out!.Pause();
+        LastBack = 0;
+        if (BackOnPauseSeconds > 0 && _reader != null && _reader.CurrentTime > TimeSpan.Zero)
+        {
+            LastBack = Math.Min(BackOnPauseSeconds, _reader.CurrentTime.TotalSeconds);
+            SeekTo(_reader.CurrentTime.TotalSeconds - BackOnPauseSeconds);
+        }
+        StateChanged?.Invoke();
+    }
+
+    public bool Loaded => _reader != null;
 
     public void Seek(double deltaSec) => SeekTo((_reader?.CurrentTime ?? TimeSpan.Zero).TotalSeconds + deltaSec);
 

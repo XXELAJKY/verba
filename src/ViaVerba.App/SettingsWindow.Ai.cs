@@ -185,8 +185,8 @@ public partial class SettingsWindow
 
         // normalne nalezy
         h.Children.Add(Head("Normálne nálezy"));
-        h.Children.Add(Note("Predvolené texty podľa modality. [Polia] v hranatých zátvorkách sa v editore dopĺňajú klávesom Tab."));
-        BuildEditor(h, _tpl.NormalFindings, n => $"{n.Modality} · {n.Name}", () => new NormalFinding { Modality = "RTG", Name = "Nový nález", Text = "" }, (n, host) =>
+        h.Children.Add(Note("Predvolené texty podľa modality. [Polia] v hranatých zátvorkách sa v editore dopĺňajú klávesom Tab. So skratkou fungujú aj ako rýchly blok: ;hrud + medzera."));
+        BuildEditor(h, _tpl.NormalFindings, n => $"{n.Modality} · {n.Name}" + (n.Shortcut.Length > 0 ? $"  ;{n.Shortcut}" : ""), () => new NormalFinding { Modality = "RTG", Name = "Nový nález", Text = "" }, (n, host) =>
         {
             host.Children.Add(Label("Modalita"));
             var mod = new ComboBox { IsEditable = true, Text = n.Modality };
@@ -196,6 +196,7 @@ public partial class SettingsWindow
             mod.SelectionChanged += (_, _) => { if (mod.SelectedItem is string s) n.Modality = s; };
             host.Children.Add(mod);
             Bind(host, "Názov", n.Name, v => n.Name = v);
+            Bind(host, "Skratka (v texte ;skratka + medzera vloží nález)", n.Shortcut, v => n.Shortcut = v.TrimStart(';').Replace(" ", ""));
             BindMulti(host, "Text", n.Text, v => n.Text = v, 110);
         });
 

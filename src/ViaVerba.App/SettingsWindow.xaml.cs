@@ -252,6 +252,7 @@ public partial class SettingsWindow : Window
         h.Children.Add(_bindPanel);
         RebuildBindings();
         _commit.Add(() => { Result.SelectedMicModel = (string)_cmbModel.SelectedItem; Result.AudioDeviceIndex = Math.Max(0, _cmbAudio.SelectedIndex); });
+        BuildPedal(h);
     }
 
     private StackPanel _bindPanel = null!;

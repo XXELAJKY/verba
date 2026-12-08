@@ -22,7 +22,10 @@ public class NormalFinding
     public string Modality { get; set; } = "RTG";
     public string Name { get; set; } = "";
     public string Text { get; set; } = "";
+    /// <summary>Rýchly blok: skratka bez bodkočiarky; v editore ";skratka" + medzera vloží text.</summary>
+    public string Shortcut { get; set; } = "";
     public override string ToString() => $"{Modality} · {Name}";
+    public string ListTitle => Shortcut.Length > 0 ? $"{Name}   ;{Shortcut}" : Name;
 
     public static IEnumerable<Match> Fields(string text) => Regex.Matches(text ?? "", @"\[[^\[\]\r\n]{1,60}\]");
 }
@@ -56,10 +59,10 @@ public class TemplateData
         },
         NormalFindings =
         {
-            new() { Modality = "RTG", Name = "Hrudník PA – normálny", Text = "Pľúcny parenchým bez ložiskových a infiltratívnych zmien. Hily nerozšírené. Bránica hladká, kostofrenické uhly voľné. Srdce primeranej veľkosti a tvaru. [Doplnok]" },
-            new() { Modality = "CT", Name = "Mozog natívne – normálny", Text = "Mozgový parenchým primeranej denzity bez ložiskových zmien. Komorový systém nerozšírený, uložený v strednej čiare. Bez známok krvácania. [Doplnok]" },
-            new() { Modality = "MR", Name = "Koleno – normálne", Text = "Menisky bez známok lézie. Skrížené a kolaterálne väzy intaktné. Chrupka bez defektov. Bez výpotku. Strana: [vpravo/vľavo]." },
-            new() { Modality = "USG", Name = "Brucho – normálne", Text = "Pečeň nezväčšená, homogénnej echoštruktúry, [veľkosť] mm. Žlčník bez konkrementov. Pankreas a slezina bez patologického nálezu. Obličky primeranej veľkosti, bez dilatácie KPS." },
+            new() { Modality = "RTG", Name = "Hrudník PA – normálny", Shortcut = "hrud", Text = "Pľúcny parenchým bez ložiskových a infiltratívnych zmien. Hily nerozšírené. Bránica hladká, kostofrenické uhly voľné. Srdce primeranej veľkosti a tvaru. [Doplnok]" },
+            new() { Modality = "CT", Name = "Mozog natívne – normálny", Shortcut = "ctmozog", Text = "Mozgový parenchým primeranej denzity bez ložiskových zmien. Komorový systém nerozšírený, uložený v strednej čiare. Bez známok krvácania. [Doplnok]" },
+            new() { Modality = "MR", Name = "Koleno – normálne", Shortcut = "koleno", Text = "Menisky bez známok lézie. Skrížené a kolaterálne väzy intaktné. Chrupka bez defektov. Bez výpotku. Strana: [vpravo/vľavo]." },
+            new() { Modality = "USG", Name = "Brucho – normálne", Shortcut = "brucho", Text = "Pečeň nezväčšená, homogénnej echoštruktúry, [veľkosť] mm. Žlčník bez konkrementov. Pankreas a slezina bez patologického nálezu. Obličky primeranej veľkosti, bez dilatácie KPS." },
         },
         Dictionary =
         {
@@ -67,6 +70,13 @@ public class TemplateData
             new() { Term = "em er", Correct = "MR" },
         }
     };
+
+    /// <summary>Rýchly blok podľa skratky (bez ohľadu na veľkosť písmen, s bodkočiarkou aj bez).</summary>
+    public NormalFinding? FindShortcut(string token)
+    {
+        var t = token.TrimStart(';').Trim();
+        return t.Length == 0 ? null : NormalFindings.FirstOrDefault(n => n.Shortcut.Length > 0 && string.Equals(n.Shortcut.TrimStart(';'), t, StringComparison.OrdinalIgnoreCase));
+    }
 
     public IReadOnlyList<string> SectionsFor(string templateName) =>
         Templates.FirstOrDefault(t => t.Name == templateName)?.Sections ?? (IReadOnlyList<string>)Array.Empty<string>();

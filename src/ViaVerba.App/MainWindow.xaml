@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ViaVerba"
         Title="Via.Verba" Height="780" Width="1280" MinHeight="640" MinWidth="1000"
-        WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/ViaVerba.ico" Background="#EDF1F4" PreviewKeyDown="Window_PreviewKeyDown">
+        WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/ViaVerba.ico" Background="#EDF1F4" PreviewKeyDown="Window_PreviewKeyDown" PreviewKeyUp="Window_PreviewKeyUp">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><!-- hlavicka -->

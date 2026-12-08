@@ -111,11 +111,32 @@ public class TranscriptStore
         return path;
     }
 
+    /// <summary>Oprava hotového prepisu: nová verzia vedľa pôvodnej (Novak_Jan.docx → Novak_Jan_v2.docx, _v3…), pôvodná sa nikdy neprepíše.</summary>
+    public static string NextVersionPath(string path)
+    {
+        var dir = Path.GetDirectoryName(path) ?? ""; var ext = Path.GetExtension(path);
+        var stem = Path.GetFileNameWithoutExtension(path);
+        var m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*)_v(\d+)$");
+        var baseName = m.Success ? m.Groups[1].Value : stem;
+        int v = m.Success ? int.Parse(m.Groups[2].Value) + 1 : 2;
+        string p;
+        while (File.Exists(p = Path.Combine(dir, $"{baseName}_v{v}{ext}"))) v++;
+        return p;
+    }
+
+    /// <summary>Náhľad názvu výstupu pre UI a či už taký súbor existuje.</summary>
+    public (string Name, bool Exists) PreviewName(string? patient, string fallback)
+    {
+        var name = FileNameFor(patient, fallback) + ".docx";
+        return (name, File.Exists(Path.Combine(DoneDir, name)));
+    }
+
     public static string FileNameFor(string? patient, string fallback)
     {
         var parts = (patient ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(p => !p.Contains('.') && p.Length > 1).ToList();
         string name = parts.Count >= 2 ? parts[^1] + "_" + string.Join("_", parts.Take(parts.Count - 1)) : parts.Count == 1 ? parts[0] : fallback;
+        name = Anonymizer.RemoveDiacritics(name);   // Novák Ján → Novak_Jan.docx (ako Via.Scripta)
         foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         return string.IsNullOrWhiteSpace(name) ? "Prepis" : name;
     }

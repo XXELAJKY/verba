@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         SelectNode(recovered ? "work" : "folderA");
         RunMaintenance(true);
         StartHid();
+        StartPedal();
         InitAi();
         UpdateTransportUi();
     }
@@ -272,10 +273,60 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object s, KeyEventArgs e)
     {
-        if (_prepisTab && e.Key == Key.F9) { Prepis.TogglePlay(); e.Handled = true; return; }
+        if (PedalKey(e, true)) return;
         if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5 && !_prepisTab) { LoadFolder(Selected?.FullWavPath); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Delete && DgList.IsKeyboardFocusWithin) { BtnDelete_Click(this, new RoutedEventArgs()); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.I && !_prepisTab) { MenuImport_Click(this, new RoutedEventArgs()); e.Handled = true; }
+    }
+
+    private void Window_PreviewKeyUp(object s, KeyEventArgs e) => PedalKey(e, false);
+
+    /// <summary>Klávesy namiesto pedála (predvolene F9 späť, F10 prehrať, F11 dopredu); držanie klávesu = držanie pedála.</summary>
+    private bool PedalKey(KeyEventArgs e, bool down)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.None) return false;
+        var name = (e.Key == Key.System ? e.SystemKey : e.Key).ToString();
+        var p = S.Pedal;
+        PedalAction? a = name == p.KeyPlay ? PedalAction.Play : name == p.KeyRewind ? PedalAction.Rewind : name == p.KeyForward ? PedalAction.FastForward : null;
+        if (a == null || name.Length == 0) return false;
+        e.Handled = true;
+        if (down && e.IsRepeat) return true;   // automatické opakovanie klávesu sa ignoruje
+        OnPedal(a.Value, down);
+        return true;
+    }
+
+    // ---------- pedal ----------
+    private readonly PedalService _pedal = new();
+
+    private void StartPedal()
+    {
+        _pedal.Pedal -= OnPedalHid; _pedal.Pedal += OnPedalHid;
+        _pedal.Error -= OnPedalError; _pedal.Error += OnPedalError;
+        if (_pedal.Start(S.Pedal)) Msg("Pedál pripojený: " + _pedal.Device?.Name);
+        else if (S.Pedal.Enabled && S.Pedal.IsConfigured) Msg("Pedál sa nenašiel (Nastavenia → Zariadenie → Pedál).");
+    }
+
+    private void OnPedalHid(PedalAction a, bool pressed) => Dispatcher.BeginInvoke(() => OnPedal(a, pressed));
+    private void OnPedalError(string m) => Dispatcher.BeginInvoke(() => Msg("Pedál: " + m));
+
+    /// <summary>Pedál v karte Prepis ovláda prehrávanie prepisu, v Diktovaní prehrávanie diktátu.</summary>
+    private void OnPedal(PedalAction a, bool pressed)
+    {
+        var cmd = PedalLogic.Translate(a, pressed, S.Pedal.HoldToPlay);
+        if (cmd == null) return;
+        if (_prepisTab) { Prepis.Pedal(cmd.Value); return; }
+        if (_audio.Mode == EngineMode.Recording) return;   // počas nahrávania pedál nič nerobí
+        var rs = new RoutedEventArgs();
+        switch (cmd.Value)
+        {
+            case PlayerCommand.Play: if (_audio.Mode != EngineMode.Playing) BtnPlay_Click(this, rs); break;
+            case PlayerCommand.Pause:
+                if (_audio.Mode == EngineMode.Playing) { _audio.Pause(); if (S.Pedal.BackOnPauseSeconds > 0) _audio.SeekRelative(-S.Pedal.BackOnPauseSeconds); }
+                break;
+            case PlayerCommand.Toggle: BtnPlay_Click(this, rs); break;
+            case PlayerCommand.Back: _audio.SeekRelative(-S.Pedal.SeekSeconds); break;
+            case PlayerCommand.Forward: _audio.SeekRelative(S.Pedal.SeekSeconds); break;
+        }
     }
 
     // ---------- NIS STAPRO FONS Enterprise ----------
@@ -404,7 +455,7 @@ public partial class MainWindow : Window
         if (IsRecording) return;
         var items = _storage.LoadFolderItems("trash");
         if (items.Count == 0) { Msg("Kôš je prázdny."); return; }
-        if (MessageBox.Show(this, $"Natrvalo zmazať všetky diktáty v koši ({items.Count})? Nedá sa to vrátiť.", "Vysypať kôš", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, $"Natrvalo zmazať všetky diktáty v koši ({items.Count})? Nedá sa to vrátiť.", "Vysypať kôš", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _audio.StopAll();
         foreach (var it in items) _storage.DeletePermanently(it);
         LoadFolder(); Msg($"Kôš vysypaný: {items.Count}");
@@ -503,7 +554,7 @@ public partial class MainWindow : Window
         _closing = true;
         if (_mini != null) { _mini.AllowClose = true; _mini.Close(); _mini = null; }
         _ = StopLive(); _ai.Stop(); Prepis.StopPlayer();
-        _timer.Stop(); _maintTimer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _audio.Dispose();
+        _timer.Stop(); _maintTimer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _pedal.Dispose(); _audio.Dispose();
     }
 
     private void LoadFolder(string? keepPath = null)
@@ -800,7 +851,7 @@ public partial class MainWindow : Window
         if (_storage.DeleteIsPermanent(_folderKey))
         {
             var where = _folderKey == "trash" ? "z koša" : _folderKey == "fons" ? "z NIS FONS (zmaže sa len kópia čakajúca na FONS, diktát vo Via.Verba zostáva)" : $"z priečinka {TitleOf(_folderKey)} (nastavené: mazať natrvalo)";
-            if (MessageBox.Show(this, $"Natrvalo zmazať {list.Count} diktátov {where}? Nedá sa to vrátiť.", "Via.Verba", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, $"Natrvalo zmazať {list.Count} diktátov {where}? Nedá sa to vrátiť.", "Via.Verba", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             foreach (var it in list) _storage.DeletePermanently(it);
             Msg($"Natrvalo zmazané: {list.Count}");
         }
@@ -901,7 +952,7 @@ public partial class MainWindow : Window
         _settingsService.Save(dlg.Result);
         Prepis.ReloadTemplates(); UpdateAiUi();
         TxtAuthor.Text = S.DefaultAuthor;
-        StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath); UpdateOutButton();
+        StartHid(); StartPedal(); BuildTree(); LoadFolder(Selected?.FullWavPath); UpdateOutButton();
     }
 
     private void MenuFolders_Click(object s, RoutedEventArgs e) => OpenOptions(0);
@@ -935,7 +986,9 @@ public partial class MainWindow : Window
         _mapper = new HidButtonMapper(profile);
         _hid.ReportReceived -= OnHidReport; _hid.ReportReceived += OnHidReport;
         _hid.Error -= OnHidError; _hid.Error += OnHidError;
-        var dev = HidDeviceListener.ListDevices(profile.VendorId).FirstOrDefault();
+        var pd = S.Pedal;   // mikrofón nesmie zobrať pedál (Olympus má rovnakého výrobcu)
+        var dev = HidDeviceListener.ListDevices(profile.VendorId)
+            .FirstOrDefault(d => !(pd.Enabled && pd.IsConfigured && pd.VendorId == d.VendorId && pd.ProductId != 0 && pd.ProductId == d.ProductId));
         if (dev == null) { Msg("Mikrofón s tlačidlami sa nenašiel."); return; }
         if (_hid.Start(dev.Path)) { DotMic.Fill = (Brush)FindResource("Ok"); TxtHeaderMic.Text = dev.Name + ": pripravený"; }
         if (profile.Bindings.Count == 0) Msg("Tlačidlá nie sú naučené: Možnosti → Zariadenie.");

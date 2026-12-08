@@ -119,6 +119,9 @@ public class AppSettings
     public bool IncludeXmlManifest { get; set; } = true;
     public List<DeliveryTarget> DeliveryTargets { get; set; } = DefaultTargets();
 
+    /// <summary>Pedál (Olympus RS-27/28 a iné) a klávesy F9/F10/F11: funkcie, režim držania, skoky.</summary>
+    public PedalSettings Pedal { get; set; } = new();
+
     /// <summary>Používateľom naučené mapovania tlačidiel (podľa názvu profilu).</summary>
     public List<HidButtonProfile> HidProfiles { get; set; } = new();
 

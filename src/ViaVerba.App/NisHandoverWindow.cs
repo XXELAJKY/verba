@@ -42,7 +42,7 @@ public class NisHandoverWindow : Window
 
         var root = new Border { Background = new SolidColorBrush(Color.FromRgb(0x15, 0x23, 0x3B)), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8) };
         root.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.35 };
-        var sp = new StackPanel { Width = 620 };
+        var sp = new StackPanel { Width = 720 };
         var row = new DockPanel();
         Button Btn(string t, string tip, Action a, Brush? bg = null)
         {
@@ -52,7 +52,10 @@ public class NisHandoverWindow : Window
         }
         Btn("✕ Zrušiť", "Zavrieť bez označenia", () => { Delivered = false; Close(); });
         Btn("✓ Hotovo", "Text je v NIS: zapíše sa do histórie prepisu", () => { Delivered = true; Close(); }, new SolidColorBrush(Color.FromRgb(0x3D, 0x8A, 0x73)));
-        Btn("↶ Späť o časť", "Ďalšie Ctrl+Alt+V vloží znova predchádzajúcu časť", () => { if (_index > 0) _index--; Show2(); });
+        Btn("↶ Späť", "Ďalšie vloženie vloží znova predchádzajúcu časť", () => { if (_index > 0) _index--; Show2(); });
+        Btn("Preskočiť ›", "Preskočiť túto časť (nevložiť)", () => { if (_index < _parts.Count) _index++; Show2(); });
+        Btn("⇥ Vložiť", "Kliknite do poľa v NIS a potom sem: vloží text tam, kde je kurzor (rovnako ako Ctrl+Alt+V)", () => _ = DeliverAsync(),
+            new SolidColorBrush(Color.FromRgb(0x2F, 0x5D, 0x8A)));
         _chkWhole.IsChecked = _whole;
         _chkWhole.Click += (_, _) => { _whole = _chkWhole.IsChecked == true; _index = 0; Show2(); };
         DockPanel.SetDock(_chkWhole, Dock.Right); row.Children.Add(_chkWhole);
@@ -64,7 +67,7 @@ public class NisHandoverWindow : Window
         sp.Children.Add(_next);
         sp.Children.Add(new TextBlock
         {
-            Text = $"Kliknite do poľa v NIS a stlačte Ctrl+Alt+V · {(s.NisMethod == NisPasteMethod.Clipboard ? "vkladá cez schránku" : "píše znak po znaku")}{(s.NisTabBetweenParts ? " · Tab medzi časťami" : "")} · ťahajte za pruh",
+            Text = $"Kliknite do poľa v NIS a potom na ⇥ Vložiť (alebo Ctrl+Alt+V) · {(s.NisMethod == NisPasteMethod.Clipboard ? "vkladá cez schránku" : "píše znak po znaku")}{(s.NisTabBetweenParts ? " · Tab medzi časťami" : "")} · ťahajte za pruh",
             Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x9B, 0xAE)), FontSize = 11, Margin = new Thickness(0, 3, 0, 0)
         });
         root.Child = sp;
@@ -93,7 +96,7 @@ public class NisHandoverWindow : Window
         if (_whole) { _state.Text = $"Celý text ({_parts.Count} {(_parts.Count == 1 ? "časť" : _parts.Count < 5 ? "časti" : "častí")}) · Ctrl+Alt+V"; _next.Text = Preview(string.Join(" · ", _parts.Select(p => p.Text))); return; }
         if (_index >= _parts.Count) { _state.Text = "Všetky časti sú vložené. ✓ Hotovo"; _next.Text = ""; return; }
         var p = _parts[_index];
-        _state.Text = $"Časť {_index + 1}/{_parts.Count}: {(string.IsNullOrEmpty(p.Title) ? "text" : p.Title)} · Ctrl+Alt+V";
+        _state.Text = $"{_index + 1}/{_parts.Count}  {(string.IsNullOrEmpty(p.Title) ? "text" : p.Title)}";
         _next.Text = Preview(p.Text);
     }
 

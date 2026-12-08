@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ViaVerba.Ai;
+using ViaVerba.Hid;
 using ViaVerba.Models;
 using ViaVerba.Services;
 
@@ -31,6 +32,21 @@ public class JobRow
     };
     public string Badge => Job.IsBusy ? "…" : Job.PendingChanges > 0 ? Job.PendingChanges.ToString() : "";
     public Visibility BadgeVisibility => Badge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Skupina vo fronte (ako kontrola dávky vo Via.Scripta).</summary>
+    public int GroupOrder => Job.Status switch
+    {
+        TranscriptStatus.Review when Job.Choice.EndsWith("+claude") => 0,
+        TranscriptStatus.Review => 1,
+        TranscriptStatus.Draft => 2,
+        TranscriptStatus.Error or TranscriptStatus.Paused => 4,
+        TranscriptStatus.Done => 5,
+        _ => 3
+    };
+    public string Group => GroupOrder switch
+    {
+        0 => "✦ OPRAVENÉ CEZ AI · NA KONTROLU", 1 => "PREPÍSANÉ BEZ AI · NA KONTROLU", 2 => "ROZPRACOVANÉ",
+        3 => "SPRACÚVA SA", 4 => "CHYBY", _ => "HOTOVÉ"
+    };
     public Brush BadgeBrush => Job.IsBusy ? new SolidColorBrush(Color.FromRgb(0x8A, 0x97, 0xA6)) : new SolidColorBrush(Color.FromRgb(0x6B, 0x4F, 0xBB));
 }
 
@@ -53,7 +69,7 @@ public partial class PrepisView : UserControl
     private readonly ObservableCollection<JobRow> _rows = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private TranscriptJob? _job;
-    private bool _loading, _dirty, _seeking;
+    private bool _loading, _dirty;
     private List<TranscriptJob> _all = new();
     public event Action<string>? Message;
     /// <summary>Počet prepisov na kontrolu (pre odznak karty).</summary>
@@ -65,6 +81,9 @@ public partial class PrepisView : UserControl
     {
         InitializeComponent();
         LbJobs.ItemsSource = _rows;
+        var view = System.Windows.Data.CollectionViewSource.GetDefaultView(_rows);
+        view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(JobRow.Group)));
+        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(JobRow.GroupOrder), System.ComponentModel.ListSortDirection.Ascending));
         foreach (var f in new[] { "Segoe UI", "Calibri", "Arial", "Cambria", "Times New Roman", "Consolas" }) CmbFont.Items.Add(f);
         foreach (var s in new[] { 9, 10, 11, 12, 14, 16, 18, 20, 24 }) CmbSize.Items.Add(s);
         _timer.Tick += (_, _) => UpdatePlayerUi();
@@ -76,6 +95,7 @@ public partial class PrepisView : UserControl
     {
         _ai = ai; _settings = settings;
         _player.OutputDevice = outputDevice;
+        _player.BackOnPauseSeconds = settings().Pedal.BackOnPauseSeconds;
         _ai.JobChanged += j => Dispatcher.BeginInvoke(() => OnJobChanged(j));
         ReloadTemplates();
         Reload();
@@ -171,6 +191,7 @@ public partial class PrepisView : UserControl
             else
             {
                 Rtb.IsReadOnly = j.Status == TranscriptStatus.Done;
+                _editingVersion = false;
                 var rtf = _ai.Store.RtfPath(j);
                 if (File.Exists(rtf) && j.Status is TranscriptStatus.Draft or TranscriptStatus.Done)
                 {
@@ -189,7 +210,10 @@ public partial class PrepisView : UserControl
             RefreshChanges();
             RefreshParts();
             _dirty = false;
+            ShowVersionBar();
             ShowState();
+            UpdateOutName();
+            LoadWaveform();
             RightTabs.SelectedIndex = (j.Result?.Changes.Count ?? 0) > 0 ? 0 : RightTabs.SelectedIndex;
         }
         finally { _loading = false; }
@@ -232,7 +256,14 @@ public partial class PrepisView : UserControl
         if (_job == null) { TxtEdState.Text = ""; TxtWords.Text = ""; return; }
         var j = _job;
         TxtEdState.Text = $"{j.StatusTitle}{(_dirty ? " · neuložené zmeny" : "")}{(j.OutputDocx != null ? " · " + Path.GetFileName(j.OutputDocx) : "")}{(j.SentToNis ? " · odovzdané do NIS" : "")}{(j.Error != null && j.Status == TranscriptStatus.Error ? " · " + j.Error : "")}";
-        TxtWords.Text = j.Result == null ? "" : $"{TextDiff.Words(FlowDocHelper.PlainText(Rtb.Document, false)).Count} slov";
+        if (j.Result == null) TxtWords.Text = "";
+        else
+        {
+            var plain = FlowDocHelper.PlainText(Rtb.Document, true);
+            int chars = plain.Replace("\n", "").Length;
+            TxtWords.Text = $"Slov {TextDiff.Words(plain).Count} · Znakov {chars} · NS {chars / 1800.0:0.0}";
+        }
+        TxtHint.Visibility = j.Result != null && !Rtb.IsReadOnly && FlowDocHelper.PlainText(Rtb.Document).Trim().Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         BtnReAi.IsEnabled = !j.IsBusy && j.RawText.Length > 0 && _ai.Settings.VerifiedClaude;
     }
 
@@ -261,6 +292,26 @@ public partial class PrepisView : UserControl
         if (_loading || _job == null || CmbTemplate.SelectedItem is not string t) return;
         _job.Template = t; _ai.Store.Save(_job);
         Msg("Šablóna zmenená. Text rozdelíte podľa nej cez ✨ Opraviť znova cez AI.");
+    }
+
+    private void TxtPatient_TextChanged(object s, TextChangedEventArgs e) => UpdateOutName();
+
+    /// <summary>Živý náhľad názvu výsledného súboru a upozornenie na kolíziu (ako Via.Scripta).</summary>
+    private void UpdateOutName()
+    {
+        if (_job == null || _ai == null) { TxtOutName.Text = ""; return; }
+        if (_job.Status == TranscriptStatus.Done && _job.OutputDocx != null && !_editingVersion)
+        {
+            TxtOutName.Text = "Uložené: " + Path.GetFileName(_job.OutputDocx); TxtOutName.Foreground = (Brush)FindResource("Ok"); return;
+        }
+        if (_editingVersion && _job.OutputDocx != null)
+        {
+            TxtOutName.Text = "→ " + Path.GetFileName(TranscriptStore.NextVersionPath(_job.OutputDocx)) + " (nová verzia)"; TxtOutName.Foreground = (Brush)FindResource("Accent"); return;
+        }
+        var (name, exists) = _ai.Store.PreviewName(TxtPatient.Text, Path.GetFileNameWithoutExtension(_job.DictationFile));
+        TxtOutName.Text = exists ? $"→ {name} existuje: uloží sa s dátumom, pôvodný sa neprepíše" : "→ " + name;
+        TxtOutName.Foreground = exists ? (Brush)FindResource("Accent") : (Brush)FindResource("Mut");
+        TxtOutName.ToolTip = TxtOutName.Text;
     }
 
     private void TxtPatient_LostFocus(object s, RoutedEventArgs e)
@@ -391,9 +442,39 @@ public partial class PrepisView : UserControl
         }
     }
 
+    /// <summary>Rýchly blok: ";skratka" + medzera vloží normálny nález (ako ;sub vo Via.Scripta).</summary>
+    private void Rtb_PreviewTextInput(object s, TextCompositionEventArgs e)
+    {
+        if (e.Text != " " || Rtb.IsReadOnly || _ai == null || !Rtb.Selection.IsEmpty) return;
+        var caret = Rtb.CaretPosition;
+        var before = caret.GetTextInRun(LogicalDirection.Backward);
+        int i = before.LastIndexOfAny(new[] { ' ', '\t', '\u00A0' });
+        var token = before[(i + 1)..];
+        if (!token.StartsWith(";") || token.Length < 2) return;
+        var nf = _ai.Templates.Data.FindShortcut(token);
+        if (nf == null) return;
+        var start = caret.GetPositionAtOffset(-token.Length);
+        if (start == null) return;
+        var anchor = start.GetPositionAtOffset(0, LogicalDirection.Backward) ?? start;
+        new TextRange(start, caret).Text = nf.Text;
+        e.Handled = true; _dirty = true;
+        if (!FlowDocHelper.SelectNextField(Rtb, anchor)) { Rtb.CaretPosition = Rtb.Selection.End; }
+        Msg($"Vložený normálny nález: {nf.Name}" + (NormalFinding.Fields(nf.Text).Any() ? " · Tab = ďalšie [pole]" : ""));
+    }
+
+    private void Rtb_PreviewMouseWheel(object s, MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control) return;
+        SldZoom.Value = Math.Clamp(SldZoom.Value + (e.Delta > 0 ? 10 : -10), SldZoom.Minimum, SldZoom.Maximum);
+        e.Handled = true;
+    }
+
     private void View_PreviewKeyDown(object s, KeyEventArgs e)
     {
-        if (e.Key == Key.F9) { TogglePlay(); e.Handled = true; }
+        if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key is Key.OemPlus or Key.Add)) { SldZoom.Value = Math.Min(SldZoom.Maximum, SldZoom.Value + 10); e.Handled = true; }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key is Key.OemMinus or Key.Subtract)) { SldZoom.Value = Math.Max(SldZoom.Minimum, SldZoom.Value - 10); e.Handled = true; }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key is Key.D0 or Key.NumPad0)) { SldZoom.Value = 100; e.Handled = true; }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Enter) { DoneAndNext(); e.Handled = true; }
         else if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.Control) { Find_Click(s, e); e.Handled = true; }
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { BtnSaveDraft_Click(s, e); e.Handled = true; }
         else if (e.Key == Key.Escape && FindBar.Visibility == Visibility.Visible) { FindBar.Visibility = Visibility.Collapsed; e.Handled = true; }
@@ -511,6 +592,7 @@ public partial class PrepisView : UserControl
     {
         if (Zoom == null) return;
         Zoom.ScaleX = Zoom.ScaleY = e.NewValue / 100.0;
+        if (TxtZoom != null) TxtZoom.Text = $"{e.NewValue:0} %";
     }
 
     // ---------- hladat a nahradit ----------
@@ -554,16 +636,39 @@ public partial class PrepisView : UserControl
     }
 
     // ---------- prehravanie ----------
-    public void TogglePlay() { if (_player.File == null && _job != null) _player.Load(ResolveWav(_job)); _player.BackOnResume = ChkBack2.IsChecked == true; _player.Toggle(); }
+    public void TogglePlay() { EnsurePlayer(); _player.Toggle(); }
     public void Seek(double sec) => _player.Seek(sec);
     public void PausePlayer() => _player.Pause();
     public void StopPlayer() => _player.Stop();
+
+    private void EnsurePlayer()
+    {
+        _player.BackOnPauseSeconds = _settings().Pedal.BackOnPauseSeconds;
+        if (!_player.Loaded && _job != null) _player.Load(ResolveWav(_job));
+    }
+
+    /// <summary>Príkaz z pedála alebo klávesov F9/F10/F11 (držanie = hrá, pustenie = pauza a krok späť).</summary>
+    public void Pedal(PlayerCommand c)
+    {
+        EnsurePlayer();
+        var step = _settings().Pedal.SeekSeconds;
+        switch (c)
+        {
+            case PlayerCommand.Play: _player.Play(); break;
+            case PlayerCommand.Pause: _player.Pause(); break;
+            case PlayerCommand.Toggle: _player.Toggle(); break;
+            case PlayerCommand.Back: _player.Seek(-step); break;
+            case PlayerCommand.Forward: _player.Seek(step); break;
+            case PlayerCommand.Done: DoneAndNext(); break;
+            case PlayerCommand.SaveDraft: BtnSaveDraft_Click(this, new RoutedEventArgs()); break;
+        }
+    }
+
     private void PPlay_Click(object s, RoutedEventArgs e) => TogglePlay();
-    private void PRew_Click(object s, RoutedEventArgs e) => _player.Seek(-3);
-    private void PFw_Click(object s, RoutedEventArgs e) => _player.Seek(3);
+    private void PRew_Click(object s, RoutedEventArgs e) { EnsurePlayer(); _player.Seek(-_settings().Pedal.SeekSeconds); }
+    private void PFw_Click(object s, RoutedEventArgs e) { EnsurePlayer(); _player.Seek(_settings().Pedal.SeekSeconds); }
     private void PStart_Click(object s, RoutedEventArgs e) => _player.SeekTo(0);
-    private void SldP_PreviewMouseDown(object s, MouseButtonEventArgs e) => _seeking = true;
-    private void SldP_PreviewMouseUp(object s, MouseButtonEventArgs e) { _seeking = false; _player.SeekTo(SldP.Value); }
+    private void PSpeed1_Click(object s, RoutedEventArgs e) => CmbPSpeed.SelectedIndex = 1;
 
     private void CmbPSpeed_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
@@ -576,7 +681,59 @@ public partial class PrepisView : UserControl
     {
         BtnPPlay.Content = _player.Playing ? "❚❚" : "▶";
         TxtPTime.Text = $"{Fmt(_player.Position)} / {Fmt(_player.Length)}";
-        if (!_seeking) { SldP.Maximum = Math.Max(1, _player.Length.TotalSeconds); SldP.Value = _player.Position.TotalSeconds; }
+        TxtPState.Text = _player.Playing ? "Prehráva" : !_player.Loaded ? "" : _player.LastBack > 0.05 ? $"Pauza (−{_player.LastBack:0.#} s)" : "Pauza";
+        double w = WaveHost.ActualWidth, len = _player.Length.TotalSeconds;
+        double x = len > 0 ? Math.Clamp(_player.Position.TotalSeconds / len, 0, 1) * w : 0;
+        WaveCursor.Margin = new Thickness(Math.Max(0, x - 1), 0, 0, 0);
+        WavePlayed.Width = x;
+    }
+
+    // ---------- waveform ----------
+    private float[]? _peaks;
+
+    private void LoadWaveform()
+    {
+        _peaks = null; WaveCanvas.Children.Clear();
+        var path = _player.File;
+        if (path == null) return;
+        Task.Run(() => Waveform.Peaks(path, 600)).ContinueWith(t =>
+        {
+            if (t.IsCompletedSuccessfully && _player.File == path) Dispatcher.BeginInvoke(() => { _peaks = t.Result; DrawWaveform(); });
+        });
+    }
+
+    private void Wave_SizeChanged(object s, SizeChangedEventArgs e) { DrawWaveform(); UpdatePlayerUi(); }
+
+    private void DrawWaveform()
+    {
+        WaveCanvas.Children.Clear();
+        if (_peaks == null || _peaks.Length == 0 || WaveHost.ActualWidth < 10) return;
+        double w = WaveHost.ActualWidth, h = WaveHost.ActualHeight, mid = h / 2;
+        int bars = Math.Max(1, (int)(w / 3));
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            for (int i = 0; i < bars; i++)
+            {
+                int a = i * _peaks.Length / bars, b = Math.Max(a + 1, (i + 1) * _peaks.Length / bars);
+                float p = 0; for (int k = a; k < b && k < _peaks.Length; k++) p = Math.Max(p, _peaks[k]);
+                double bh = Math.Max(1, p * (h - 4));
+                double x = i * 3 + 1;
+                g.BeginFigure(new Point(x, mid - bh / 2), true, true);
+                g.LineTo(new Point(x + 2, mid - bh / 2), false, false);
+                g.LineTo(new Point(x + 2, mid + bh / 2), false, false);
+                g.LineTo(new Point(x, mid + bh / 2), false, false);
+            }
+        }
+        geo.Freeze();
+        WaveCanvas.Children.Add(new System.Windows.Shapes.Path { Data = geo, Fill = new SolidColorBrush(Color.FromRgb(0x8F, 0xB5, 0xC2)) });
+    }
+
+    private void Wave_MouseDown(object s, MouseButtonEventArgs e)
+    {
+        EnsurePlayer();
+        if (!_player.Loaded || WaveHost.ActualWidth <= 0) return;
+        _player.SeekTo(e.GetPosition(WaveHost).X / WaveHost.ActualWidth * _player.Length.TotalSeconds);
     }
 
     // ---------- ulozenie, export, hotove ----------
@@ -636,34 +793,87 @@ public partial class PrepisView : UserControl
         Msg("Text skopírovaný do schránky.");
     }
 
-    private void BtnDone_Click(object s, RoutedEventArgs e)
+    private void BtnDone_Click(object s, RoutedEventArgs e) => SaveDone();
+
+    /// <summary>Ctrl+Enter: Hotové a otvoriť ďalší prepis na kontrolu (bez myši).</summary>
+    private void DoneAndNext()
     {
-        if (_job?.Result == null) { Msg("Nie je otvorený prepis s textom."); return; }
+        var cur = _job?.Id;
+        if (_job == null || (_job.Status == TranscriptStatus.Done && !_editingVersion)) { OpenNext(cur); return; }
+        if (!SaveDone()) return;
+        OpenNext(cur);
+    }
+
+    private void OpenNext(string? afterId)
+    {
+        var next = _rows.Select(r => r.Job)
+            .Where(j => j.Id != afterId && j.Status is TranscriptStatus.Review or TranscriptStatus.Draft)
+            .OrderBy(j => new JobRow { Job = j }.GroupOrder).ThenBy(j => j.CreatedAt).FirstOrDefault();
+        if (next == null) { Msg("Ďalší prepis na kontrolu nie je."); return; }
+        Open(next);
+        _loading = true; LbJobs.SelectedItem = _rows.FirstOrDefault(r => r.Job.Id == next.Id); _loading = false;
+        Msg($"Otvorený ďalší prepis: {next.Title}");
+    }
+
+    private bool _editingVersion;
+
+    private void ShowVersionBar()
+    {
+        bool done = _job?.Status == TranscriptStatus.Done && _job.Result != null;
+        VersionBar.Visibility = done ? Visibility.Visible : Visibility.Collapsed;
+        if (!done) return;
+        TxtVersionBar.Text = _editingVersion
+            ? "Oprava uloženého prepisu: uloží sa ako nová verzia " + Path.GetFileName(TranscriptStore.NextVersionPath(_job!.OutputDocx ?? "x.docx")) + ", pôvodný súbor ostane."
+            : "Hotový prepis (len na čítanie)" + (_job!.OutputDocx != null ? ": " + Path.GetFileName(_job.OutputDocx) : "") + ".";
+        BtnVersion.Content = _editingVersion ? "✕ Zrušiť opravu" : "✎ Upraviť ako novú verziu";
+    }
+
+    private void BtnVersion_Click(object s, RoutedEventArgs e)
+    {
+        if (_job == null) return;
+        if (_editingVersion)
+        {
+            if (_dirty && MessageBox.Show(Window.GetWindow(this), "Zahodiť úpravy?", "Oprava prepisu", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            _dirty = false; Open(_job, keepPlayer: true); return;
+        }
+        _editingVersion = true; Rtb.IsReadOnly = false;
+        ShowVersionBar(); UpdateOutName(); ShowState(); Rtb.Focus();
+    }
+
+    private bool SaveDone()
+    {
+        if (_job?.Result == null) { Msg("Nie je otvorený prepis s textom."); return false; }
+        if (_job.Status == TranscriptStatus.Done && !_editingVersion) { Msg("Prepis je hotový. Na úpravu: ✎ Upraviť ako novú verziu."); return false; }
         int pending = _job.PendingChanges;
-        if (pending > 0 && MessageBox.Show(Window.GetWindow(this), $"Nerozhodnuté opravy AI ({pending}) sa považujú za prijaté. Pokračovať?", "Hotové", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (pending > 0 && MessageBox.Show(Window.GetWindow(this), $"Nerozhodnuté opravy AI ({pending}) sa považujú za prijaté. Pokračovať?", "Hotové", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
+        if (string.IsNullOrWhiteSpace(TxtPatient.Text) && MessageBox.Show(Window.GetWindow(this), "Nie je zadané meno pacienta: súbor sa pomenuje podľa diktátu. Pokračovať?", "Hotové", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) { TxtPatient.Focus(); return false; }
+        if (FlowDocHelper.PlainText(Rtb.Document).Trim().Length == 0) { Msg("Text je prázdny."); return false; }
+        _job.Patient = TxtPatient.Text.Trim();
         foreach (var c in _job.Result.Changes.Where(c => c.Accepted == null)) Decide(c, true);
         try
         {
-            var path = _ai.Store.OutputPathFor(_job);
+            bool newVersion = _editingVersion && _job.OutputDocx != null;
+            var path = newVersion ? TranscriptStore.NextVersionPath(_job.OutputDocx!) : _ai.Store.OutputPathFor(_job);
             DocxWriter.Write(path, FlowDocHelper.ToDocx(Rtb.Document), _job.Title);
             SaveRtf(_ai.Store.RtfPath(_job));
             // samoučenie: čo lekár zmenil po AI
             int learned = 0;
-            if (_job.AiText.Length > 0)
+            if (_job.AiText.Length > 0 && !newVersion)
             {
                 learned = _ai.Templates.Data.Learn(_job.AiText, FlowDocHelper.PlainText(Rtb.Document, false), _job.Author);
                 if (learned > 0) _ai.Templates.Save();
             }
             _job.OutputDocx = path; _job.Status = TranscriptStatus.Done;
-            _job.AddHistory("Hotové", Path.GetFileName(path));
+            _job.AddHistory(newVersion ? "Nová verzia" : "Hotové", Path.GetFileName(path));
             _ai.Store.Save(_job);
-            _dirty = false;
+            _dirty = false; _editingVersion = false;
             Rtb.IsReadOnly = true;
-            RefreshRows(_job.Id); RefreshChanges(); ShowState();
+            RefreshRows(_job.Id); RefreshChanges(); ShowVersionBar(); ShowState(); UpdateOutName();
             var sug = _ai.Templates.Data.Suggestions().Count;
             Msg($"✓ Hotové: {Path.GetFileName(path)} (02_Hotove_Prepisy)" + (sug > 0 ? $" · návrhy do slovníka: {sug} (Nastavenia → Šablóny a slovník)" : ""));
         }
-        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), "Uloženie sa nepodarilo: " + ex.Message, "Hotové", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), "Uloženie sa nepodarilo: " + ex.Message, "Hotové", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
+        return true;
     }
 
     private void BtnReAi_Click(object s, RoutedEventArgs e)
@@ -689,14 +899,21 @@ public partial class PrepisView : UserControl
         if (j.RawText.Length > 0 && j.Choice.EndsWith("+claude")) _ai.EnqueueCorrection(j); else _ai.Enqueue(j);
     }
 
+    private void LbJobs_KeyDown(object s, KeyEventArgs e) { if (e.Key == Key.Delete) { BtnDeleteJob_Click(s, e); e.Handled = true; } }
+
+    /// <summary>Zmazanie prepisu: vždy potvrdenie s predvoleným Nie; hotový Word ide do Koša Windows, nahrávka ostáva.</summary>
     private void BtnDeleteJob_Click(object s, RoutedEventArgs e)
     {
         if (LbJobs.SelectedItem is not JobRow r) return;
         if (r.Job.IsBusy) { Msg("Prepis práve beží."); return; }
-        if (MessageBox.Show(Window.GetWindow(this), $"Odstrániť prepis {r.Job.Title} zo zoznamu? Nahrávka aj hotový Word zostávajú.", "Prepis", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        var docx = r.Job.OutputDocx != null && File.Exists(r.Job.OutputDocx) ? r.Job.OutputDocx : null;
+        var text = $"Naozaj chcete zmazať prepis {r.Job.Title}?" + (docx != null ? $"\n\nWord {Path.GetFileName(docx)} sa presunie do Koša Windows." : "") + "\nNahrávka diktátu zostáva.";
+        if (MessageBox.Show(Window.GetWindow(this), text, "Zmazať prepis", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (docx != null && !RecycleBin.Send(docx)) { Msg("Word sa nepodarilo presunúť do Koša."); return; }
         _ai.Store.Delete(r.Job);
-        if (_job?.Id == r.Job.Id) { _job = null; _dirty = false; _player.Stop(); Rtb.Document = FlowDocHelper.NewDoc(); EmptyState.Visibility = Visibility.Visible; ShowState(); }
+        if (_job?.Id == r.Job.Id) { _job = null; _dirty = false; _player.Stop(); Rtb.Document = FlowDocHelper.NewDoc(); EmptyState.Visibility = Visibility.Visible; VersionBar.Visibility = Visibility.Collapsed; ShowState(); }
         Reload();
+        Msg($"Prepis zmazaný: {r.Job.Title}" + (docx != null ? " (Word v Koši)" : ""));
     }
 
     private void BtnNis_Click(object s, RoutedEventArgs e)
