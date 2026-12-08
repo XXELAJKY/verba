@@ -975,12 +975,40 @@ public partial class PrepisView : UserControl
         Open(_job, keepPlayer: true);
     }
 
-    /// <summary>Diktát z Čaká na prepis (alebo ručný prepis bez textu AI) pošle na prepis cez zvolenú službu AI.</summary>
+    /// <summary>✨ Prepísať cez AI ▾: ponuka spôsobov prepisu (služby AI aj ručný prepis); predvolená je voľba z pásu AI.</summary>
     private void BtnAiNow_Click(object s, RoutedEventArgs e)
     {
         if (_job == null) return;
-        var choice = _ai.Settings.EffectiveChoice();
-        if (choice == null) { Msg("Nie je overená žiadna služba AI (Nastavenia → AI). Diktát môžete prepísať ručne."); return; }
+        var m = new ContextMenu { PlacementTarget = BtnAiNow, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        m.Items.Add(new MenuItem { Header = "Spôsob prepisu", IsEnabled = false, FontWeight = FontWeights.SemiBold });
+        var avail = _ai.Settings.AvailableChoices();
+        var def = _ai.Settings.EffectiveChoice();
+        foreach (var c in AiSettings.AllChoices(false))
+        {
+            bool ok = avail.Contains(c);
+            var mi = new MenuItem
+            {
+                Header = SttServices.ChoiceTitle(c) + (ok ? "" : "  (nenastavené)"),
+                IsEnabled = ok, IsCheckable = false, IsChecked = c == def,
+                FontWeight = c == def ? FontWeights.SemiBold : FontWeights.Normal,
+                ToolTip = ok ? (c.EndsWith("+claude") ? "Prepis a oprava textu cez Claude (podľa šablóny a slovníka)" : "Len prepis reči na text, bez opravy") : "Službu nastavíte v Nastavenia → AI"
+            };
+            var choice = c;
+            mi.Click += (_, _) => StartAi(choice);
+            m.Items.Add(mi);
+        }
+        m.Items.Add(new Separator());
+        var manual = new MenuItem { Header = "✎ Ručne: píšem podľa nahrávky (pedál, F9–F11)" };
+        manual.Click += (_, _) => { Rtb.Focus(); Msg("Ručný prepis: F10 prehrá, pedál alebo F9–F11 ovládajú prehrávanie. Ctrl+S uloží rozpracované."); };
+        m.Items.Add(manual);
+        if (avail.Count == 0) Msg("Nie je overená žiadna služba AI (Nastavenia → AI). Diktát môžete prepísať ručne.");
+        m.IsOpen = true;
+    }
+
+    /// <summary>Pošle diktát (prepis bez textu AI) na prepis zvoleným spôsobom.</summary>
+    private void StartAi(string choice)
+    {
+        if (_job == null) return;
         if (_dirty && FlowDocHelper.PlainText(Rtb.Document).Trim().Length > 0
             && MessageBox.Show(Window.GetWindow(this), "Napísaný text sa nahradí prepisom z AI. Pokračovať?", "Prepísať cez AI", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _dirty = false;
@@ -992,7 +1020,8 @@ public partial class PrepisView : UserControl
         if (!_all.Any(x => x.Id == _job.Id)) _all.Insert(0, _job);
         _ai.Enqueue(_job);
         Open(_job, keepPlayer: true);
-        Msg($"✨ Prepis cez AI spustený ({SttServices.ChoiceTitle(choice)}).");
+        RefreshRows(_job.Id);
+        Msg($"✨ Prepis spustený: {SttServices.ChoiceTitle(choice)}. Text sa objaví po dokončení.");
     }
 
     private void BtnRetry_Click(object s, RoutedEventArgs e)

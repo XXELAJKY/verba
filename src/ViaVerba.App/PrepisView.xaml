@@ -66,10 +66,27 @@
                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,7">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="BtnAiNow" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Prepísať cez AI" Margin="0,0,6,0" Visibility="Collapsed" Click="BtnAiNow_Click" ToolTip="Diktát čaká na prepis: prepíše ho zvolená služba AI (inak píšte text ručne podľa nahrávky)"/>
+            <!-- Hlavicka: 1. riadok pacient, sablona, diktat; 2. riadok akcie (v uzkom okne sa zalamuju) -->
+            <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,6">
+                <StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <TextBlock Text="Pacient" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                        <StackPanel>
+                            <TextBox x:Name="TxtPatient" Width="190" Padding="4,3" ToolTip="Meno pacienta: na anonymizáciu pred odoslaním do AI a na názov súboru (Priezvisko_Meno.docx)" LostFocus="TxtPatient_LostFocus" TextChanged="TxtPatient_TextChanged"/>
+                            <TextBlock x:Name="TxtOutName" FontSize="11" Foreground="{StaticResource Mut}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
+                        </StackPanel>
+                        <StackPanel Margin="16,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Šablóna" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="CmbTemplate" Width="170" SelectionChanged="CmbTemplate_SelectionChanged" ToolTip="Časti výstupu (Nastavenia → Šablóny a slovník). Po zmene: ✨ Opraviť znova cez AI."/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDictLink" FontSize="11" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip="Diktát, z ktorého prepis vznikol · kliknutím ho ukážete v Diktovaní">
+                                <Hyperlink Click="DictLink_Click" TextDecorations="None"><Run x:Name="RunDictLink"/></Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                        <Button x:Name="BtnAiNow" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Prepísať cez AI ▾" Margin="0,0,6,0" Visibility="Collapsed" Click="BtnAiNow_Click" ToolTip="Diktát čaká na prepis: prepíše ho zvolená služba AI (inak píšte text ručne podľa nahrávky)"/>
                         <Button x:Name="BtnReAi" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Opraviť znova cez AI" Click="BtnReAi_Click" ToolTip="Poslať pôvodný prepis znova na opravu cez Claude (s aktuálnou šablónou a slovníkom)"/>
                         <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="💾 Uložiť" Margin="6,0,0,0" Click="BtnSaveDraft_Click" ToolTip="Uložiť rozpracovaný text (RTF) do 03_Rozpracovane (Ctrl+S)"/>
                         <Button x:Name="BtnExport" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Export ▾" Margin="6,0,0,0" Click="BtnExport_Click">
@@ -86,24 +103,8 @@
                         <Button x:Name="BtnDone" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" MinHeight="30" MinWidth="90" Margin="6,0,0,0" Click="BtnDone_Click" ToolTip="Hotové: uloží Word do 02_Hotove_Prepisy (Priezvisko_Meno.docx). Ctrl+Enter uloží a otvorí ďalší prepis.">
                             <TextBlock Text="✓ Hotové" FontWeight="SemiBold"/>
                         </Button>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Pacient" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
-                        <StackPanel>
-                            <TextBox x:Name="TxtPatient" Width="190" Padding="4,3" ToolTip="Meno pacienta: na anonymizáciu pred odoslaním do AI a na názov súboru (Priezvisko_Meno.docx)" LostFocus="TxtPatient_LostFocus" TextChanged="TxtPatient_TextChanged"/>
-                            <TextBlock x:Name="TxtOutName" FontSize="11" Foreground="{StaticResource Mut}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
-                        </StackPanel>
-                        <StackPanel Margin="12,0,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Šablóna" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
-                                <ComboBox x:Name="CmbTemplate" Width="170" SelectionChanged="CmbTemplate_SelectionChanged" ToolTip="Časti výstupu (Nastavenia → Šablóny a slovník). Po zmene: ✨ Opraviť znova cez AI."/>
-                            </StackPanel>
-                            <TextBlock x:Name="TxtDictLink" FontSize="11" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="Diktát, z ktorého prepis vznikol · kliknutím ho ukážete v Diktovaní">
-                                <Hyperlink Click="DictLink_Click" TextDecorations="None"><Run x:Name="RunDictLink"/></Hyperlink>
-                            </TextBlock>
-                        </StackPanel>
-                    </StackPanel>
-                </DockPanel>
+                    </WrapPanel>
+                </StackPanel>
             </Border>
 
             <!-- Kompaktne prehravanie -->

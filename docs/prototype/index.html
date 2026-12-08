@@ -1249,14 +1249,18 @@ function openManual(src){const it={n:src.n,a:src.a,w:'Prepis',p:src.p,s:'Čaká 
  openEditor(it);const t=TPL[0];$('#edBody').innerHTML=t.s.map(x=>'<h3>'+esc(x)+'</h3><p><br></p>').join('');$('#edChanges').innerHTML='<div style="color:var(--mut);padding:8px">Ručný prepis: opravy AI tu nie sú.</div>';$('#edCnt').textContent='—';
  pvMarkSecs();pvSecNav();edCount();manualUi();pvQueue();toast('Diktát '+src.n+': píšte podľa nahrávky (F9 = prehrať/pauza), alebo ✨ Prepísať cez AI.')}
 function persist(){if(edItem&&edItem.tx.tmp){delete edItem.tx.tmp;items.unshift(edItem);const s=srcItem(edItem);if(s)s.h.push('Ručný prepis začatý')}}
-function manualUi(){let b=$('#edAiNow');if(!b){b=document.createElement('button');b.id='edAiNow';b.className='btn';b.style.cssText='margin-left:10px;color:#6b4fbb;font-weight:600';b.textContent='✨ Prepísať cez AI';$('#edDict').after(b);b.onclick=aiNow}
+function manualUi(){let b=$('#edAiNow');if(!b){b=document.createElement('button');b.id='edAiNow';b.className='btn';b.style.cssText='margin-left:10px;color:#6b4fbb;font-weight:600';b.textContent='✨ Prepísať cez AI ▾';$('#edDict').after(b);b.onclick=e=>{e.stopPropagation();aiMenu(b)}}
  b.hidden=!(edItem&&edItem.tx.svc==='manual'&&txSt(edItem)!=='done')}
-function aiNow(){const it=edItem;if(!it)return;persist();it.tx.svc=$('#aiCombo').value;it.tx.st='busy';it.s='Prepisuje sa…';it.h.push('Prepis cez AI: '+comboName(it.tx.svc));render();pvQueue();manualUi();
+function aiNow(svc){const it=edItem;if(!it)return;persist();it.tx.svc=svc||$('#aiCombo').value;it.tx.st='busy';it.s='Prepisuje sa…';it.h.push('Prepis cez AI: '+comboName(it.tx.svc));render();pvQueue();manualUi();
  $('#edBody').innerHTML='<p style="color:var(--mut)">✨ Prepisuje sa ('+esc(comboName(it.tx.svc))+')… Nahrávku si zatiaľ môžete vypočuť.</p>';toast('✨ Prepis cez AI spustený: '+it.n);
  setTimeout(()=>{it.tx.st='review';it.s='Na kontrolu';render();pvQueue();if(edItem===it)openEditor(it);toast('✨ Prepis pripravený na kontrolu: '+it.n)},3000)}
 const _open5=openEditor;openEditor=function(it){_open5(it);manualUi()};
 const _done5=doneEd;doneEd=function(n){if(edItem&&edItem.tx.tmp){if(!$('#edPat').value.trim()){_done5(n);return}persist()}_done5(n);manualUi()};
 $('#edDraft').onclick=()=>{const it=edItem;if(!it)return;persist();if(txSt(it)!=='done'){it.tx.st='draft';it.s='Rozpracovaný';it.f='PR'}it.tx.pat=$('#edPat').value.trim()||it.tx.pat;it.h.push('Uložené do 03_Rozpracovane');render();pvQueue();toast('Uložené rozpracované: '+(it.tx.pat||it.n)+' (03_Rozpracovane)')};
+function aiMenu(btn){const def=$('#aiCombo').value;const all=[['azure+claude',1],['wlocal+claude',1],['whisper+claude',0],['azure',1],['wlocal',1]];
+ cm.innerHTML='<div class="mhd">Spôsob prepisu</div>'+all.map(([v,ok])=>'<div data-s="'+v+'" class="'+(ok?'':'dis')+'"'+(v===def?' style="font-weight:600"':'')+'>'+(v===def?'✓ ':'&nbsp;&nbsp;&nbsp;')+esc(comboName(v))+(ok?'':' (nenastavené)')+'</div>').join('')+'<div class="sep"></div><div data-s="manual">✎ Ručne: píšem podľa nahrávky (pedál, F9–F11)</div>';
+ const r=btn.getBoundingClientRect();cm.hidden=false;cm.style.left=r.left+'px';cm.style.top=(r.bottom+4)+'px';
+ cm.onclick=ev=>{const d=ev.target.closest('div');if(!d||d.classList.contains('dis')||!d.dataset.s)return;cm.hidden=true;if(d.dataset.s==='manual'){$('#edBody').focus();toast('Ručný prepis: F9 prehrá/pauza, pedál ovláda prehrávanie.');return}aiNow(d.dataset.s)}}
 // fronta v karte Prepis: skupina Caka na prepis
 const _pq5=pvQueue;pvQueue=function(){_pq5();const w=waitingList();if(!w.length)return;const box=$('#pvList');if(box.querySelector('.pvhint'))box.innerHTML='';
  let anchor=[...box.querySelectorAll('.grp')].find(g=>/SPRACÚVA|CHYBY|HOTOVÉ/.test(g.textContent));const frag=document.createDocumentFragment();
