@@ -93,6 +93,11 @@ public class MiniPlayerWindow : Window
         seg.Children.Add(_out);
         sp.Children.Add(seg);
 
+        _live = new Border { Background = new SolidColorBrush(Color.FromRgb(0xF4, 0xF0, 0xFD)), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0xCF, 0xF6)), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8), Margin = new Thickness(10, 0, 10, 8), Padding = new Thickness(8, 5, 8, 5), Visibility = Visibility.Collapsed, Child = _liveText };
+        _liveText.TextWrapping = TextWrapping.Wrap; _liveText.MaxHeight = 60; _liveText.FontSize = 12;
+        sp.Children.Add(_live);
+
         _level.Foreground = (Brush)FindResource("Ok"); _level.Background = (Brush)FindResource("BrandSoft");
         sp.Children.Add(_level);
         sp.Children.Add(new TextBlock { Text = "Vždy navrchu · tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu · ťahajte za lištu", FontSize = 11, Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 10, 8) });
@@ -114,6 +119,21 @@ public class MiniPlayerWindow : Window
         var b = new Button { Content = text, Style = (Style)FindResource("SegBtn"), Tag = t };
         b.Click += (_, _) => TargetChanged?.Invoke(t);
         host.Children.Add(b); return b;
+    }
+
+    private readonly Border _live;
+    private readonly TextBlock _liveText = new();
+
+    /// <summary>Živý prepis v mini prehrávači (null = skryť). Ukazuje koniec textu.</summary>
+    public void SetLive(string? finalText, string? partial)
+    {
+        if (finalText == null && partial == null) { _live.Visibility = Visibility.Collapsed; return; }
+        _live.Visibility = Visibility.Visible;
+        var f = finalText ?? ""; if (f.Length > 180) f = "…" + f[^180..];
+        _liveText.Inlines.Clear();
+        _liveText.Inlines.Add(new System.Windows.Documents.Run("✨ ") { Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x4F, 0xBB)) });
+        _liveText.Inlines.Add(new System.Windows.Documents.Run(f));
+        if (!string.IsNullOrEmpty(partial)) _liveText.Inlines.Add(new System.Windows.Documents.Run(" " + partial) { Foreground = (Brush)FindResource("Mut") });
     }
 
     private string? _note; private DateTime _noteUntil;

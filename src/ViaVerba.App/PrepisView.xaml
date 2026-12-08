@@ -1,0 +1,250 @@
+<UserControl x:Class="ViaVerba.PrepisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White" PreviewKeyDown="View_PreviewKeyDown">
+    <UserControl.Resources>
+        <Style x:Key="Rt" TargetType="Button" BasedOn="{StaticResource ToolBtn}">
+            <Setter Property="MinWidth" Value="28"/><Setter Property="Padding" Value="6,3"/><Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style x:Key="Sep" TargetType="Border">
+            <Setter Property="Width" Value="1"/><Setter Property="Height" Value="20"/><Setter Property="Margin" Value="5,0"/><Setter Property="Background" Value="{StaticResource Line}"/>
+        </Style>
+        <SolidColorBrush x:Key="Ai" Color="#6B4FBB"/>
+        <SolidColorBrush x:Key="AiSoft" Color="#F4F0FD"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="270"/><ColumnDefinition Width="*"/><ColumnDefinition Width="320"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Fronta prepisov -->
+        <DockPanel Grid.Column="0" Background="{StaticResource Bar}">
+            <Border DockPanel.Dock="Right" Width="1" Background="{StaticResource Line}"/>
+            <DockPanel DockPanel.Dock="Top">
+                <ComboBox x:Name="CmbFilter" DockPanel.Dock="Right" Width="120" Margin="0,4,8,0" SelectedIndex="0" SelectionChanged="CmbFilter_SelectionChanged">
+                    <ComboBoxItem Content="Na spracovanie"/><ComboBoxItem Content="Hotové"/><ComboBoxItem Content="Všetky"/>
+                </ComboBox>
+                <TextBlock Style="{StaticResource PaneHeader}" Text="PREPISY"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="8,6">
+                <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="↻ Opakovať" Click="BtnRetry_Click" ToolTip="Spustiť znova prepis, ktorý skončil chybou alebo bol prerušený"/>
+                <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="🗑 Odstrániť" Margin="6,0,0,0" Click="BtnDeleteJob_Click" ToolTip="Odstrániť prepis zo zoznamu (nahrávka zostáva)"/>
+            </StackPanel>
+            <ListBox x:Name="LbJobs" Background="Transparent" BorderThickness="0" SelectionChanged="LbJobs_SelectionChanged" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="6,5" Margin="0,1" CornerRadius="6">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Background="{Binding BadgeBrush}" CornerRadius="9" Padding="7,1" VerticalAlignment="Top" Visibility="{Binding BadgeVisibility}">
+                                    <TextBlock Text="{Binding Badge}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Sub}" FontSize="11.5" Foreground="{StaticResource Mut}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding State}" FontSize="11.5" Foreground="{Binding StateBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Editor -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,7">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BtnReAi" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Foreground="{StaticResource Ai}" FontWeight="SemiBold" Content="✨ Opraviť znova cez AI" Click="BtnReAi_Click" ToolTip="Poslať pôvodný prepis znova na opravu cez Claude (s aktuálnou šablónou a slovníkom)"/>
+                        <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="💾 Uložiť" Margin="6,0,0,0" Click="BtnSaveDraft_Click" ToolTip="Uložiť rozpracovaný text (RTF) do 03_Rozpracovane (Ctrl+S)"/>
+                        <Button x:Name="BtnExport" Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Export ▾" Margin="6,0,0,0" Click="BtnExport_Click">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Uložiť ako Word (.docx)…" Click="ExportDocx_Click"/>
+                                    <MenuItem Header="Uložiť ako RTF…" Click="ExportRtf_Click"/>
+                                    <MenuItem Header="Kopírovať celý text" Click="CopyAll_Click"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource ToolBtn}" Background="#2F5D8A" Foreground="White" FontWeight="SemiBold" Content="⇥ Do NIS" Margin="6,0,0,0" Click="BtnNis_Click"
+                                ToolTip="Vložiť text do NIS: kliknite do poľa v NIS a stlačte Ctrl+Alt+V (po častiach alebo celý text)"/>
+                        <Button Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" MinHeight="30" MinWidth="90" Margin="6,0,0,0" Click="BtnDone_Click" ToolTip="Hotové: uloží Word do 02_Hotove_Prepisy (Priezvisko_Meno.docx)">
+                            <TextBlock Text="✓ Hotové" FontWeight="SemiBold"/>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Pacient" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                        <TextBox x:Name="TxtPatient" Width="190" Padding="4,3" ToolTip="Meno pacienta: na anonymizáciu pred odoslaním do AI a na názov súboru (Priezvisko_Meno.docx)" LostFocus="TxtPatient_LostFocus"/>
+                        <TextBlock Text="Šablóna" Foreground="{StaticResource Mut}" Margin="12,0,6,0"/>
+                        <ComboBox x:Name="CmbTemplate" Width="170" SelectionChanged="CmbTemplate_SelectionChanged" ToolTip="Časti výstupu (Nastavenia → Šablóny a slovník). Po zmene: ✨ Opraviť znova cez AI."/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Kompaktne prehravanie -->
+            <Border Grid.Row="1" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,5">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Style="{StaticResource RoundBtn}" Width="28" Height="28" Content="⏮" ToolTip="Na začiatok" Click="PStart_Click" Focusable="False"/>
+                        <Button Style="{StaticResource RoundBtn}" Width="28" Height="28" Content="◀◀" FontSize="10" ToolTip="Späť" Click="PRew_Click" Focusable="False"/>
+                        <Button x:Name="BtnPPlay" Style="{StaticResource RoundBtn}" Width="32" Height="32" Background="{StaticResource Brand}" Foreground="White" Content="▶" ToolTip="Prehrať / pauza (F9, pedál, tlačidlá mikrofónu)" Click="PPlay_Click" Focusable="False"/>
+                        <Button Style="{StaticResource RoundBtn}" Width="28" Height="28" Content="▶▶" FontSize="10" ToolTip="Vpred" Click="PFw_Click" Focusable="False"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <TextBlock x:Name="TxtPTime" FontFamily="Consolas" FontWeight="SemiBold" Margin="10,0" Text="00:00:00 / 00:00:00"/>
+                        <ComboBox x:Name="CmbPSpeed" Width="62" SelectedIndex="1" SelectionChanged="CmbPSpeed_SelectionChanged" Focusable="False">
+                            <ComboBoxItem Content="0,7×" Tag="0.7"/><ComboBoxItem Content="1,0×" Tag="1.0"/><ComboBoxItem Content="1,3×" Tag="1.3"/><ComboBoxItem Content="1,6×" Tag="1.6"/>
+                        </ComboBox>
+                        <CheckBox x:Name="ChkBack2" Content="po pauze späť o 2 s" IsChecked="True" Margin="10,0,0,0" VerticalAlignment="Center" Focusable="False"/>
+                    </StackPanel>
+                    <Slider x:Name="SldP" Margin="10,0,0,0" VerticalAlignment="Center" Minimum="0" Maximum="1" PreviewMouseDown="SldP_PreviewMouseDown" PreviewMouseUp="SldP_PreviewMouseUp" Focusable="False"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Formatovanie -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="6,3">
+                <WrapPanel x:Name="RichBar" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Rt}" Content="↶" ToolTip="Späť (Ctrl+Z)" Click="Undo_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="↷" ToolTip="Znova (Ctrl+Y)" Click="Redo_Click"/>
+                    <Border Style="{StaticResource Sep}"/>
+                    <ComboBox x:Name="CmbPara" Width="96" SelectedIndex="0" SelectionChanged="CmbPara_SelectionChanged" Focusable="False" ToolTip="Štýl odseku">
+                        <ComboBoxItem Content="Normálny"/><ComboBoxItem Content="Nadpis 1"/><ComboBoxItem Content="Nadpis 2"/>
+                    </ComboBox>
+                    <ComboBox x:Name="CmbFont" Width="118" Margin="4,0,0,0" SelectionChanged="CmbFont_SelectionChanged" Focusable="False" ToolTip="Písmo"/>
+                    <ComboBox x:Name="CmbSize" Width="52" Margin="4,0,0,0" SelectionChanged="CmbSize_SelectionChanged" Focusable="False" ToolTip="Veľkosť"/>
+                    <Border Style="{StaticResource Sep}"/>
+                    <Button Style="{StaticResource Rt}" Content="B" FontWeight="Bold" ToolTip="Tučné (Ctrl+B)" Click="Bold_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="I" FontStyle="Italic" ToolTip="Kurzíva (Ctrl+I)" Click="Italic_Click"/>
+                    <Button Style="{StaticResource Rt}" ToolTip="Podčiarknuté (Ctrl+U)" Click="Underline_Click"><TextBlock Text="U" TextDecorations="Underline"/></Button>
+                    <Button Style="{StaticResource Rt}" ToolTip="Prečiarknuté" Click="Strike_Click"><TextBlock Text="S" TextDecorations="Strikethrough"/></Button>
+                    <Button Style="{StaticResource Rt}" Content="x²" ToolTip="Horný index" Click="Sup_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="x₂" ToolTip="Dolný index" Click="Sub_Click"/>
+                    <Button Style="{StaticResource Rt}" ToolTip="Farba písma" Click="Color_Click"><TextBlock Text="A" FontWeight="Bold" Foreground="#C8362F"/></Button>
+                    <Button Style="{StaticResource Rt}" ToolTip="Zvýraznenie" Click="Highlight_Click"><Border Background="#FFF3B0" Padding="3,0"><TextBlock Text="ab"/></Border></Button>
+                    <Border Style="{StaticResource Sep}"/>
+                    <Button Style="{StaticResource Rt}" Content="⫷" ToolTip="Zarovnať vľavo" Click="AlignLeft_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="≡" ToolTip="Na stred" Click="AlignCenter_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="⫸" ToolTip="Vpravo" Click="AlignRight_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="☰" ToolTip="Do bloku" Click="AlignJustify_Click"/>
+                    <Border Style="{StaticResource Sep}"/>
+                    <Button Style="{StaticResource Rt}" Content="•≡" ToolTip="Odrážky" Click="Bullets_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="1≡" ToolTip="Číslovanie" Click="Numbering_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="⇤" ToolTip="Zmenšiť odsadenie" Click="Outdent_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="⇥" ToolTip="Zväčšiť odsadenie" Click="Indent_Click"/>
+                    <Border Style="{StaticResource Sep}"/>
+                    <Button Style="{StaticResource Rt}" Content="▦" ToolTip="Vložiť tabuľku (napr. merania)" Click="Table_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="Ω" ToolTip="Symboly" Click="Symbols_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="🔍" ToolTip="Hľadať a nahradiť (Ctrl+H)" Click="Find_Click"/>
+                    <Button Style="{StaticResource Rt}" Content="⌫" ToolTip="Vymazať formát" Click="ClearFormat_Click"/>
+                    <Border Style="{StaticResource Sep}"/>
+                    <TextBlock Text="🔎" Foreground="{StaticResource Mut}" Margin="2,0"/>
+                    <Slider x:Name="SldZoom" Width="80" Minimum="80" Maximum="200" Value="100" VerticalAlignment="Center" ValueChanged="SldZoom_ValueChanged" Focusable="False" ToolTip="Lupa"/>
+                </WrapPanel>
+            </Border>
+
+            <!-- Hladat a nahradit -->
+            <Border x:Name="FindBar" Grid.Row="3" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,5" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Hľadať" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtFind" Width="160" Padding="3,2" KeyDown="TxtFind_KeyDown"/>
+                    <TextBlock Text="Nahradiť" Foreground="{StaticResource Mut}" Margin="10,0,6,0"/>
+                    <TextBox x:Name="TxtReplace" Width="160" Padding="3,2"/>
+                    <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Ďalej" Margin="8,0,0,0" Click="FindNext_Click"/>
+                    <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Nahradiť" Margin="4,0,0,0" Click="Replace_Click"/>
+                    <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Nahradiť všetko" Margin="4,0,0,0" Click="ReplaceAll_Click"/>
+                    <Button Style="{StaticResource ToolBtn}" Content="✕" Margin="4,0,0,0" Click="FindClose_Click"/>
+                    <TextBlock x:Name="TxtFindInfo" Foreground="{StaticResource Mut}" Margin="10,0,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="4">
+                <RichTextBox x:Name="Rtb" BorderThickness="0" Padding="28,18" AcceptsTab="True" VerticalScrollBarVisibility="Auto" FontFamily="Segoe UI" FontSize="14.67"
+                             PreviewKeyDown="Rtb_PreviewKeyDown" TextChanged="Rtb_TextChanged" SelectionChanged="Rtb_SelectionChanged" SpellCheck.IsEnabled="False">
+                    <RichTextBox.LayoutTransform><ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1"/></RichTextBox.LayoutTransform>
+                    <FlowDocument PagePadding="0"/>
+                </RichTextBox>
+                <Border x:Name="EmptyState" Background="White">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+                        <TextBlock Text="✨" FontSize="30" HorizontalAlignment="Center" Foreground="{StaticResource Ai}"/>
+                        <TextBlock x:Name="TxtEmpty" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Mut}" Margin="0,8,0,0"
+                                   Text="Vyberte prepis vľavo. Nový prepis vznikne po Ukončiť diktát v režime Diktát + AI alebo Diktát → AI, tlačidlom ✨ Prepis pri vybraných diktátoch, alebo cez ✨ Dávka."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="5" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="10,4">
+                <DockPanel>
+                    <TextBlock x:Name="TxtWords" DockPanel.Dock="Right" Foreground="{StaticResource Mut}" FontSize="12"/>
+                    <TextBlock x:Name="TxtEdState" Foreground="{StaticResource Mut}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Pravy panel -->
+        <DockPanel Grid.Column="2" Background="White">
+            <Border DockPanel.Dock="Left" Width="1" Background="{StaticResource Line}"/>
+            <TabControl x:Name="RightTabs" BorderThickness="0" Padding="0">
+                <TabItem x:Name="TabChanges" Header="Opravy AI">
+                    <DockPanel Margin="8">
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="✓ Prijať všetky" Click="AcceptAll_Click"/>
+                            <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="✗ Zamietnuť všetky" Margin="6,0,0,0" Click="RejectAll_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtNoChanges" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Mut}" FontSize="12" Margin="0,4"
+                                   Text="Zmeny od AI sú v texte zvýraznené. Každú môžete prijať alebo zamietnuť (vráti pôvodný tvar)."/>
+                        <ListBox x:Name="LbChanges" BorderThickness="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="LbChanges_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="2,6" Opacity="{Binding Fade}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                                <Button Style="{StaticResource ToolBtn}" Content="✓" Foreground="#3D8A73" FontWeight="Bold" ToolTip="Prijať" Click="AcceptOne_Click" Tag="{Binding}"/>
+                                                <Button Style="{StaticResource ToolBtn}" Content="✗" Foreground="#C8362F" FontWeight="Bold" ToolTip="Zamietnuť (vrátiť pôvodný tvar)" Click="RejectOne_Click" Tag="{Binding}"/>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="{StaticResource Ai}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Original}" TextWrapping="Wrap" Foreground="#C8362F" TextDecorations="Strikethrough"/>
+                                                <TextBlock Text="{Binding Corrected}" TextWrapping="Wrap" Foreground="#2F6B4F" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Decision}" FontSize="11" Foreground="{StaticResource Mut}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Normálne nálezy">
+                    <DockPanel Margin="8">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBlock Text="Modalita" Foreground="{StaticResource Mut}" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CmbModality" SelectionChanged="CmbModality_SelectionChanged"/>
+                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <TextBox x:Name="TxtNfPreview" IsReadOnly="True" TextWrapping="Wrap" Height="120" VerticalScrollBarVisibility="Auto" Background="{StaticResource Bar}" FontSize="12" Margin="0,6,0,6"/>
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Vložiť na miesto kurzora" Click="InsertNf_Click"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Mut}" FontSize="11.5" Margin="0,6,0,0" Text="[Polia] v texte doplníte postupne: Tab skočí na ďalšie pole. Knižnicu spravujete v Nastaveniach → Šablóny a slovník."/>
+                        </StackPanel>
+                        <ListBox x:Name="LbNf" BorderThickness="0" DisplayMemberPath="Name" SelectionChanged="LbNf_SelectionChanged" MouseDoubleClick="LbNf_MouseDoubleClick"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Časti">
+                    <DockPanel Margin="8">
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Mut}" FontSize="12" Margin="0,0,0,6" Text="Kliknutím prejdete na časť. Do NIS sa text odovzdáva po týchto častiach."/>
+                        <ListBox x:Name="LbParts" BorderThickness="0" SelectionChanged="LbParts_SelectionChanged"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Pôvodný">
+                    <DockPanel Margin="8">
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource Mut}" FontSize="12" Margin="0,0,0,6" Text="Prepis bez opravy AI (na porovnanie)."/>
+                        <TextBox x:Name="TxtRaw" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="{StaticResource Bar}"/>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </Grid>
+</UserControl>

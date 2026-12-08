@@ -33,14 +33,15 @@ public partial class SettingsWindow : Window
         ["folderA"] = "a", ["folderB"] = "b", ["prepis"] = "prepis", ["finished"] = "fin", ["archive"] = "arch", ["trash"] = "trash"
     };
 
-    public SettingsWindow(AppSettings current, int tab, string? focusFolder = null, bool micOnly = false)
+    public SettingsWindow(AppSettings current, int tab, string? focusFolder = null, bool micOnly = false, ViaVerba.Ai.TemplateStore? templates = null)
     {
+        _templates = templates;
         Result = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(current)) ?? new AppSettings();
         Result.Migrate();
         _focusFolder = focusFolder;
         InitializeComponent();
-        BuildFolders(); BuildDevice(); BuildUser(); BuildSend(); BuildIntegrations();
-        Tabs.SelectedIndex = Math.Clamp(tab, 0, 4);
+        BuildFolders(); BuildDevice(); BuildUser(); BuildSend(); BuildIntegrations(); BuildAi(); BuildTemplates();
+        Tabs.SelectedIndex = Math.Clamp(tab, 0, Tabs.Items.Count - 1);
         if (micOnly)
         {
             Title = "Nastavenia mikrofónu";
@@ -423,6 +424,7 @@ public partial class SettingsWindow : Window
         h.Children.Add(dp);
         Check(h, "Kopírovať do FONS aj súbor vlastností (.json)", Result.FonsIncludeJson, v => Result.FonsIncludeJson = v);
         h.Children.Add(Note("FONS preberá WAV, na názve súboru nezáleží. Po prevzatí FONS súbor z priečinka zmaže, preto priečinok NIS FONS Enterprise v strome ukazuje len diktáty, ktoré ešte čakajú na prevzatie. Zmazaním v ňom diktát z FONS stiahnete späť, kým ho FONS neprevezme."));
+        BuildNisHandover(h);
     }
 
     private void AddPassword(StackPanel host, DeliveryTarget t)
@@ -452,6 +454,7 @@ public partial class SettingsWindow : Window
             Result.HidProfiles.RemoveAll(p => p.Name == _workProfile.Name);
             if (_workProfile.Bindings.Count > 0) Result.HidProfiles.Add(_workProfile);
         }
+        foreach (var a in _afterOk) a();
         DialogResult = true;
     }
 }

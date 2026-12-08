@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         SelectNode(recovered ? "work" : "folderA");
         RunMaintenance(true);
         StartHid();
+        InitAi();
         UpdateTransportUi();
     }
 
@@ -271,9 +272,10 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object s, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5) { LoadFolder(Selected?.FullWavPath); e.Handled = true; }
+        if (_prepisTab && e.Key == Key.F9) { Prepis.TogglePlay(); e.Handled = true; return; }
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F5 && !_prepisTab) { LoadFolder(Selected?.FullWavPath); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Delete && DgList.IsKeyboardFocusWithin) { BtnDelete_Click(this, new RoutedEventArgs()); e.Handled = true; }
-        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.I) { MenuImport_Click(this, new RoutedEventArgs()); e.Handled = true; }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.I && !_prepisTab) { MenuImport_Click(this, new RoutedEventArgs()); e.Handled = true; }
     }
 
     // ---------- NIS STAPRO FONS Enterprise ----------
@@ -489,6 +491,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? s, CancelEventArgs e)
     {
+        if (!Prepis.ConfirmLeave()) { e.Cancel = true; return; }
         if (IsRecording)
         {
             var r = MessageBox.Show(this, "Diktát nie je ukončený.\n\nÁno: ukončiť a uložiť diktát.\nNie: nechať ho v Rozpracovaných a pokračovať pri ďalšom spustení.\nZrušiť: nezatvárať.",
@@ -499,6 +502,7 @@ public partial class MainWindow : Window
         }
         _closing = true;
         if (_mini != null) { _mini.AllowClose = true; _mini.Close(); _mini = null; }
+        _ = StopLive(); _ai.Stop(); Prepis.StopPlayer();
         _timer.Stop(); _maintTimer.Stop(); _hotkeys.Dispose(); _hid.Dispose(); _audio.Dispose();
     }
 
@@ -595,7 +599,7 @@ public partial class MainWindow : Window
         BtnStopRec.IsEnabled = rec;
         BtnPlayBtn.Content = _audio.Mode is EngineMode.Playing ? "❚❚" : "▶";
         BtnRecBtn.IsEnabled = rec && _audio.Mode != EngineMode.Recording;
-        BtnNewBig.IsEnabled = !rec;
+        BtnNewBig.IsEnabled = !rec; BtnNewArrow.IsEnabled = !rec;
         BtnFinishedBig.IsEnabled = !rec;
         TxtStMode.Text = _audio.Mode switch
         {
@@ -613,6 +617,7 @@ public partial class MainWindow : Window
     private void BtnNew_Click(object sender, RoutedEventArgs e)
     {
         if (IsRecording) return;
+        if (_prepisTab) ShowTab(false);
         _audio.StopAll();
         var name = $"Dict_{DateTime.Now:yyyy-MM-dd_HHmmss}.wav";
         var dir = S.PathOf("work"); Directory.CreateDirectory(dir);
@@ -626,6 +631,7 @@ public partial class MainWindow : Window
         _recording.AddHistory("Nahrávanie spustené", S.SelectedMicModel);
         try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); _storage.SaveMetadata(_recording); }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        StartLiveIfNeeded();
         SelectNode("work");
         LoadFolder(path);
         Msg("Nahrávam: " + name + "  ·  ■ Stop, návrat a prehranie, ● pokračovať, na konci Ukončiť diktát");
@@ -642,6 +648,9 @@ public partial class MainWindow : Window
         if (openMain) HideMini();
         var it = _recording;
         var dur = _audio.TotalDuration;
+        var mode = _sessionMode; _sessionMode = Ai.DictationMode.Classic;
+        bool editedInside = _audio.SessionEditedInside;
+        var liveText = StopLive();
         _audio.StopAll();
         _recording = null;
         if (it == null) { LoadFolder(); return; }
@@ -664,6 +673,7 @@ public partial class MainWindow : Window
         Flash(target);
         Msg(target == "fons" ? $"Odoslané do NIS FONS: {it.FileName} (záloha v Archíve)" : $"Uložené do {TitleOf(target)}: {it.FileName}");
         _mini?.Note(target == "fons" ? "✓ Odoslané do NIS FONS" : $"✓ Uložené: {TitleOf(target)}");
+        StartAiAfterFinish(it, mode, liveText, editedInside);
     }
 
     private void BtnPlay_Click(object sender, RoutedEventArgs e)
@@ -746,6 +756,7 @@ public partial class MainWindow : Window
             {
                 _audio.OpenSession(it.FullWavPath, S.AudioDeviceIndex);
                 _recording = it;
+                _sessionMode = Ai.DictationMode.Classic;
                 if (_recording.Status != "Rozpracované") _recording.Status = "Rozpracované";
                 RefreshCounts();
                 Msg("Neukončený diktát otvorený: ▶ prehrať, ● pokračovať v nahrávaní, ■ Ukončiť diktát.");
@@ -885,9 +896,10 @@ public partial class MainWindow : Window
 
     private void OpenOptions(int tab, string? folderKey = null, bool micOnly = false)
     {
-        var dlg = new SettingsWindow(S, tab, folderKey, micOnly) { Owner = this };
+        var dlg = new SettingsWindow(S, tab, folderKey, micOnly, _ai.Templates) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settingsService.Save(dlg.Result);
+        Prepis.ReloadTemplates(); UpdateAiUi();
         TxtAuthor.Text = S.DefaultAuthor;
         StartHid(); BuildTree(); LoadFolder(Selected?.FullWavPath); UpdateOutButton();
     }
@@ -940,6 +952,16 @@ public partial class MainWindow : Window
     private void HandleAction(DictationAction a)
     {
         var rs = new RoutedEventArgs();
+        if (_prepisTab && !IsRecording)
+        {
+            switch (a)   // v karte Prepis ovládajú tlačidlá mikrofónu a pedál prehrávanie prepisu
+            {
+                case DictationAction.Play: Prepis.TogglePlay(); return;
+                case DictationAction.Rewind: Prepis.Seek(-3); return;
+                case DictationAction.FastForward: Prepis.Seek(3); return;
+                case DictationAction.Stop: case DictationAction.Pause: Prepis.PausePlayer(); return;
+            }
+        }
         switch (a)
         {
             case DictationAction.Record: BtnRec_Click(this, rs); break;

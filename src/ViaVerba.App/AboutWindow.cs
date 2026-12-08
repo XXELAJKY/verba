@@ -82,7 +82,8 @@ public class AboutWindow : Window
             new[] { "NAudio", "2.2.1", "MIT", "nahrávanie a prehrávanie zvuku" },
             new[] { "SoundTouch.Net", "2.3.2", "LGPL-2.1-or-later", "rýchlosť bez zmeny výšky hlasu" },
             new[] { "HidSharp", "2.1.0", "Apache-2.0", "tlačidlá mikrofónu (HID)" },
-            new[] { "System.Security.Cryptography.ProtectedData", "8.0.0", "MIT", "ochrana uložených hesiel" },
+            new[] { "System.Security.Cryptography.ProtectedData", "8.0.0", "MIT", "ochrana uložených hesiel a kľúčov AI" },
+            new[] { "Microsoft Cognitive Services Speech SDK", "1.53.1", "Microsoft Software License", "živý prepis počas diktovania (Azure Speech)" },
         };
         for (int r = 0; r < rows.Length; r++)
         {

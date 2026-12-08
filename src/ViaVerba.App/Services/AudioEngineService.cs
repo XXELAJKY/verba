@@ -30,6 +30,11 @@ public class AudioEngineService : IDisposable
     public float PlaybackSpeed => _playbackSpeed;
     public event Action? StateChanged;
     public event Action? PlaybackCompleted;
+    /// <summary>Nahraté PCM dáta (pre živý prepis). Volá sa z vlákna nahrávania.</summary>
+    public event Action<byte[], int>? AudioCaptured;
+    /// <summary>V relácii sa nahrávalo inde ako na koniec (prepísanie alebo vloženie): živý prepis už nezodpovedá nahrávke.</summary>
+    public bool SessionEditedInside { get; private set; }
+    public WaveFormat? SessionFormat => _fmt;
 
     /// <summary>Vystupne zariadenie: -1 = predvoleny vystup Windows.</summary>
     public int OutputDevice { get; private set; } = -1;
@@ -96,7 +101,7 @@ public class AudioEngineService : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(targetWavPath)!);
         _fmt = new WaveFormat(sampleRate, 16, channels);
         using (new WaveFileWriter(targetWavPath, _fmt)) { }
-        _sessionPath = targetWavPath; _deviceIndex = deviceIndex;
+        _sessionPath = targetWavPath; _deviceIndex = deviceIndex; SessionEditedInside = false;
         try { RecordHere(); }
         catch { _sessionPath = null; throw; }
     }
@@ -107,7 +112,7 @@ public class AudioEngineService : IDisposable
         StopAll();
         WavSegmentEditor.Recover(wavPath);
         using (var r = new WaveFileReader(wavPath)) _fmt = r.WaveFormat;
-        _sessionPath = wavPath; _deviceIndex = deviceIndex;
+        _sessionPath = wavPath; _deviceIndex = deviceIndex; SessionEditedInside = true;
         _audioReader = new AudioFileReader(wavPath);
         _audioReader.CurrentTime = _audioReader.TotalTime;
         Mode = EngineMode.PausedRecording;
@@ -125,6 +130,7 @@ public class AudioEngineService : IDisposable
         _mainTotalBytes = total;
         _segMode = RecMode;
         _recStartBytes = _segMode == RecordMode.Append ? total : Math.Min(pos, total);
+        if (_recStartBytes < total - (_fmt.AverageBytesPerSecond / 4)) SessionEditedInside = true;
 
         _recTemp = _sessionPath + ".rec";
         WavSegmentEditor.WriteSegInfo(_sessionPath, _recStartBytes, _segMode);
@@ -145,6 +151,7 @@ public class AudioEngineService : IDisposable
                 _sinceFlush += e.BytesRecorded;
                 if (_sinceFlush >= _fmt!.AverageBytesPerSecond) { _tempWriter.Flush(); _sinceFlush = 0; }   // hlavicka WAV aktualna aj pri pade
             }
+            try { AudioCaptured?.Invoke(e.Buffer, e.BytesRecorded); } catch { }
             float max = 0f;
             for (int i = 0; i + 1 < e.BytesRecorded; i += 2)
             {

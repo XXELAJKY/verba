@@ -5,7 +5,8 @@ Nahrada za ODMS Dictation pre Windows: nahravanie diktatov z USB mikrofonu do WA
 ## Struktura
 - `src/ViaVerba.Core` (net8.0): logika bez UI. Modely a nastavenia, ulozisko diktatov, HID tlacidla (`Hid/`), AES-256 (`Crypto/`), import (`Import/`), odoslanie (`Delivery/`), zmena rychlosti (`TempoSampleProvider`).
 - `src/ViaVerba.App` (net8.0-windows, WPF): okno podla rozlozenia ODMS vo vzhlade Via.Scripta, nahravanie a prehravanie (NAudio), Moznosti, Odoslat, globalne skratky, DPAPI pre hesla.
-- `tests/ViaVerba.Core.Tests`: 19 testov jadra (`dotnet test`).
+- `src/ViaVerba.Core/Ai`: AI bez UI – služby a kódy (`SttService`), nastavenia (`AiSettings`), anonymizácia, prompt a štruktúrovaný výstup opravy (`AiCorrection`), klienti Azure / Whisper / Claude vrátane Message Batches (`AiClients`), tok prepisu a dávka (`AiPipeline`), prepisy (`TranscriptJob`), šablóny, normálne nálezy, slovník a samoučenie (`TemplateStore`), zápis .docx (`DocxWriter`).
+- `tests/ViaVerba.Core.Tests`: testy jadra vrátane AI (`dotnet test`).
 - `docs/prototype/index.html`: klikatelny prototyp.
 
 ## Ako to funguje
@@ -83,6 +84,18 @@ Kde presne ODMS R7/R8 nastavenia drží, zatiaľ nie je overené. Na PC s ODMS s
 - **Inštalátor** sa opýta: len pre mňa (bez správcu) alebo pre všetkých (Program Files, správca). Hromadne: `/VERYSILENT /ALLUSERS`. Ponuka Štart, voliteľne plocha, odinštalácia; diktáty a nastavenia používateľa sa pri odinštalovaní nemažú.
 - **Úvodný banner** (`SplashWindow`, náhľad `docs/splash-navrh.png`): ikona, Via.Verba, zvuková vlna rozvetvená do NIS FONS / Na prepis / Hotové, priebeh načítania, „Licencované pre: [ORGANIZÁCIA]“ a verzia. Zobrazí sa pri spustení aspoň 1,5 s, potom hlavné okno; hlásenie o neukončených diktátoch sa ukáže až v hlavnom okne.
 
+
+## 0.8.0 AI: prepis a oprava cez AI
+
+Podľa návrhu `docs/ai-navrh.md` a handoffu Via.Scripta (rovnaké kódy služieb, prompt, polia nastavení a adresáre).
+
+- **Nový diktát ▾** (delené tlačidlo): Klasický / **Diktát + AI** (po Ukončiť diktát prepis → anonymizácia → Claude) / **Diktát → AI** (živý prepis Azure Speech počas diktovania, v paneli vpravo aj v mini prehrávači; po ukončení oprava Claude nad hotovým textom). Ak sa v nahrávke prepisovalo alebo vkladalo, prepis sa urobí znova zo súboru.
+- **Pás AI** v nástrojoch: služba alebo kombinácia (len overené a neskryté), **✨ Prepis** pre vybrané diktáty, **✨ Dávka…** (Hneď / Lacnejšie cez Message Batches, súbežnosť, odhad ceny; zlý kľúč alebo kredit dávku pozastaví, dočasná chyba sa opakuje po 10 s, 30 s, 2 min).
+- **Karta Prepis**: fronta prepisov, kompaktné prehrávanie (F9, pedál a tlačidlá mikrofónu, po pauze späť o 2 s, rýchlosť), rich editor (štýly, písmo, B/I/U/S, indexy, farba, zvýraznenie, zarovnanie, zoznamy, odsadenie, tabuľka, symboly, hľadať a nahradiť Ctrl+H, lupa), panel **Opravy AI** (prijať / zamietnuť po jednej aj všetky), **Normálne nálezy** s [poľami] (Tab skáče na ďalšie), **Časti**, **Pôvodný** prepis. Uložiť rozpracované (RTF, `03_Rozpracovane`), **Hotové** → `02_Hotove_Prepisy\Priezvisko_Meno.docx`, export Word / RTF.
+- **⇥ Do NIS**: okno sa zmenší, pruh vždy navrchu; klik do poľa v NIS a **Ctrl+Alt+V** vloží text (po častiach alebo celý, voliteľne Tab medzi časťami; schránka alebo písanie znak po znaku). Nastavenia v Integráciách.
+- **Nastavenia → ✨ AI**: kľúče (DPAPI, `%LOCALAPPDATA%\ViaVerba\ai-keys.dat`), test a stav Nenastavené / Neoverené / Overené, región Azure (EÚ), model Claude (Opus 5.5 predvolený, Sonnet, Haiku), skrytie kombinácií, anonymizácia (predvolene zapnutá), koreň výstupov. **Šablóny a slovník**: šablóny (časti, autor, typ práce), normálne nálezy, slovník pre Claude, návrhy zo samoučenia.
+- Claude sa volá priamo cez HTTP (Messages API, adaptive thinking, effort medium – pri Haiku bez neho, max_tokens 32000, JSON schéma `sections` / `changes`). Živý prepis cez Microsoft Speech SDK.
+- **Zatiaľ nie je**: Whisper v PC a NEWTON Dictate (sú vo Via.Scripta, doplnia sa pri zlúčení), dávkový prepis Azure (lacnejší), kontrola pravopisu v editore, napojenie na `ViaScripta.Core` (Via.Verba ostáva na .NET 8).
 
 ## Verzie
 

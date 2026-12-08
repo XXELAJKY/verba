@@ -1,7 +1,7 @@
 <Window x:Class="ViaVerba.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Možnosti" Width="700" Height="640" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+        Title="Možnosti" Width="760" Height="700" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Style="{StaticResource ToolBtn}" BorderBrush="{StaticResource Line}" Content="Zrušiť" IsCancel="True" Margin="0,0,8,0"/>
@@ -22,6 +22,12 @@
             </TabItem>
             <TabItem Header="Integrácie">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlIntegr" Margin="12"/></ScrollViewer>
+            </TabItem>
+            <TabItem Header="✨ AI">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlAi" Margin="12"/></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Šablóny a slovník">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PnlTpl" Margin="12"/></ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>
