@@ -2,7 +2,51 @@ using HidSharp;
 
 namespace ViaVerba.Hid;
 
-public record HidDeviceInfo(int VendorId, int ProductId, string Name, string Path);
+public record HidDeviceInfo(int VendorId, int ProductId, string Name, string Path)
+{
+    /// <summary>Kratky kluc rozhrania z cesty zariadenia (mi_00, mi_07&amp;col02 ...); sluzi na rozlisenie viacerych HID rozhrani jedneho mikrofonu.</summary>
+    public string Source => HidSources.KeyOf(Path);
+}
+
+public static class HidSources
+{
+    public static string KeyOf(string path)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(path ?? "", @"(mi_[0-9a-f]+)(&col[0-9a-f]+)?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Value.ToLowerInvariant() : "main";
+    }
+}
+
+/// <summary>Pocuva naraz vsetky otvoritelne HID rozhrania jedneho mikrofonu (tlacidla byvaju na inom rozhrani nez klavesnica/mys).</summary>
+public sealed class HidMultiListener : IDisposable
+{
+    private readonly List<(HidDeviceListener L, string Src)> _ls = new();
+    public event Action<string, byte[]>? ReportReceived;
+    public event Action<string>? Error;
+    /// <summary>Kolko rozhrani sa podarilo otvorit / kolko ich bolo.</summary>
+    public int Opened { get; private set; }
+    public int Total { get; private set; }
+
+    public static IReadOnlyList<HidDeviceInfo> ListFor(HidButtonProfile p) =>
+        HidDeviceListener.ListDevices().Where(d => p.MatchesVendor(d.VendorId)).ToList();
+
+    public int Start(IEnumerable<HidDeviceInfo> devs)
+    {
+        Stop(); Opened = 0; Total = 0;
+        foreach (var d in devs)
+        {
+            Total++;
+            var l = new HidDeviceListener(); var src = d.Source;
+            l.ReportReceived += r => ReportReceived?.Invoke(src, r);
+            if (l.Start(d.Path)) { _ls.Add((l, src)); Opened++; } else l.Dispose();
+        }
+        if (Opened == 0 && Total > 0) Error?.Invoke("Ziadne rozhranie mikrofonu sa nepodarilo otvorit (drzi ho iny program?).");
+        return Opened;
+    }
+
+    public void Stop() { foreach (var (l, _) in _ls) l.Dispose(); _ls.Clear(); }
+    public void Dispose() => Stop();
+}
 
 /// <summary>Cita HID reporty z mikrofonu na pozadi. Vsetko, co vyrobca neposkytuje, sa uci (HidButtonMapper.NewlySetBits).</summary>
 public sealed class HidDeviceListener : IDisposable

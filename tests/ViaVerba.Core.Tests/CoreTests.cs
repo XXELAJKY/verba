@@ -471,3 +471,36 @@ public class OutputDeviceTests
         Assert.True(new AppSettings().PlaybackOnDictaphone);
     }
 }
+
+public class HidOmSystemTests
+{
+    [Fact]
+    public void OlympusProfile_AcceptsOmSystemVendor()
+    {
+        var p = ViaVerba.Hid.HidButtonProfile.BuiltIn[0];
+        Assert.True(p.MatchesVendor(0x07B4));
+        Assert.True(p.MatchesVendor(0x33A2));
+        Assert.False(p.MatchesVendor(0x0911));
+        Assert.False(ViaVerba.Hid.HidButtonProfile.BuiltIn[2].MatchesVendor(0));
+    }
+
+    [Fact]
+    public void Mapper_KeepsStatePerInterface_AndHonoursSource()
+    {
+        var p = new ViaVerba.Hid.HidButtonProfile { Name = "t", VendorId = 0x33A2, Bindings = { new ViaVerba.Hid.HidButtonBinding(1, 0x01, ViaVerba.Hid.DictationAction.Record, "mi_00") } };
+        var m = new ViaVerba.Hid.HidButtonMapper(p);
+        Assert.Empty(m.Process("mi_07", new byte[] { 0, 1 }));          // iste rozhranie, nic
+        var ev = m.Process("mi_00", new byte[] { 0, 1 });
+        Assert.Single(ev); Assert.True(ev[0].Pressed);
+        Assert.Empty(m.Process("mi_07", new byte[] { 0, 0 }));          // pustenie na inom rozhrani nesmie zhodit stav
+        Assert.Single(m.Process("mi_00", new byte[] { 0, 0 }));
+    }
+
+    [Fact]
+    public void SourceKey_FromDevicePath()
+    {
+        Assert.Equal("mi_07&col02", ViaVerba.Hid.HidSources.KeyOf(@"\\?\hid#vid_33a2&pid_029a&mi_07&col02#7&821a7a4&0&0001#{guid}"));
+        Assert.Equal("mi_00", ViaVerba.Hid.HidSources.KeyOf(@"\\?\hid#vid_33a2&pid_029a&mi_00#6&331dc32a&0&0000#{guid}"));
+        Assert.Equal("main", ViaVerba.Hid.HidSources.KeyOf(@"\\?\hid#vid_1&pid_2#x"));
+    }
+}

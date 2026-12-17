@@ -4,7 +4,8 @@ namespace ViaVerba.Hid;
 public enum DictationAction { None, Record, Stop, Play, Pause, Rewind, FastForward, InsertMode, NewDictation, Index, Send, F1, F2, F3, F4 }
 
 /// <summary>Jedno tlacidlo = bit v HID reporte (index bajtu + maska).</summary>
-public record HidButtonBinding(int ByteIndex, byte Mask, DictationAction Action);
+/// <summary>Source = rozhranie zariadenia (napr. mi_00), z ktoreho tlacidlo prislo; null = lubovolne (stare nastavenia).</summary>
+public record HidButtonBinding(int ByteIndex, byte Mask, DictationAction Action, string? Source = null);
 
 public record HidButtonEvent(DictationAction Action, bool Pressed);
 
@@ -19,7 +20,11 @@ public class HidButtonProfile
     public List<HidButtonBinding> Bindings { get; set; } = new();
 
     public const int OlympusVendorId = 0x07B4;
+    public const int OmSystemVendorId = 0x33A2;   // OM Digital Solutions: RM-4110N (PID 029A) a novsie
     public const int PhilipsVendorId = 0x0911;
+
+    /// <summary>Olympus profil berie aj novy kod vyrobcu OM System.</summary>
+    public bool MatchesVendor(int vid) => VendorId != 0 && (vid == VendorId || (VendorId == OlympusVendorId && vid == OmSystemVendorId));
 
     public static IReadOnlyList<HidButtonProfile> BuiltIn { get; } = new[]
     {
@@ -33,20 +38,24 @@ public class HidButtonProfile
 public class HidButtonMapper
 {
     private readonly HidButtonProfile _profile;
-    private byte[] _prev = Array.Empty<byte>();
+    private readonly Dictionary<string, byte[]> _prevBySource = new();
 
     public HidButtonMapper(HidButtonProfile profile) => _profile = profile;
 
-    public IReadOnlyList<HidButtonEvent> Process(byte[] report)
+    public IReadOnlyList<HidButtonEvent> Process(byte[] report) => Process("", report);
+
+    public IReadOnlyList<HidButtonEvent> Process(string source, byte[] report)
     {
         var events = new List<HidButtonEvent>();
+        var _prev = _prevBySource.TryGetValue(source, out var pv) ? pv : Array.Empty<byte>();
         foreach (var b in _profile.Bindings)
         {
+            if (b.Source != null && source != "" && b.Source != source) continue;
             bool now = b.ByteIndex < report.Length && (report[b.ByteIndex] & b.Mask) != 0;
             bool before = b.ByteIndex < _prev.Length && (_prev[b.ByteIndex] & b.Mask) != 0;
             if (now != before) events.Add(new HidButtonEvent(b.Action, now));
         }
-        _prev = (byte[])report.Clone();
+        _prevBySource[source] = (byte[])report.Clone();
         return events;
     }
 

@@ -23,7 +23,7 @@ public partial class SettingsWindow
         var cmb = new ComboBox();
         List<HidDeviceInfo> devs;
         try { devs = HidDeviceListener.ListDevices().GroupBy(d => (d.VendorId, d.ProductId)).Select(g => g.First())
-                .OrderByDescending(d => d.VendorId == HidButtonProfile.OlympusVendorId).ThenBy(d => d.Name).ToList(); }
+                .OrderByDescending(d => d.VendorId == HidButtonProfile.OlympusVendorId || d.VendorId == HidButtonProfile.OmSystemVendorId).ThenBy(d => d.Name).ToList(); }
         catch { devs = new(); }
         cmb.Items.Add("(žiadny)");
         foreach (var d in devs) cmb.Items.Add($"{d.Name}  ·  VID {d.VendorId:X4} PID {d.ProductId:X4}");

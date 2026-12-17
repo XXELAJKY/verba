@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     private readonly DictationStorageService _storage;
     private readonly AudioEngineService _audio = new();
     private readonly GlobalHotkeyService _hotkeys = new();
-    private readonly HidDeviceListener _hid = new();
+    private readonly HidMultiListener _hid = new();
     private HidButtonMapper? _mapper;
     private readonly DispatcherTimer _timer = new();
     private readonly ObservableCollection<DictationItem> _items = new();
@@ -1025,18 +1025,18 @@ public partial class MainWindow : Window
         _hid.ReportReceived -= OnHidReport; _hid.ReportReceived += OnHidReport;
         _hid.Error -= OnHidError; _hid.Error += OnHidError;
         var pd = S.Pedal;   // mikrofón nesmie zobrať pedál (Olympus má rovnakého výrobcu)
-        var dev = HidDeviceListener.ListDevices(profile.VendorId)
-            .FirstOrDefault(d => !(pd.Enabled && pd.IsConfigured && pd.VendorId == d.VendorId && pd.ProductId != 0 && pd.ProductId == d.ProductId));
-        if (dev == null) { Msg("Mikrofón s tlačidlami sa nenašiel."); return; }
-        if (_hid.Start(dev.Path)) { DotMic.Fill = (Brush)FindResource("Ok"); TxtHeaderMic.Text = dev.Name + ": pripravený"; }
+        var devs = HidMultiListener.ListFor(profile)
+            .Where(d => !(pd.Enabled && pd.IsConfigured && pd.VendorId == d.VendorId && pd.ProductId != 0 && pd.ProductId == d.ProductId)).ToList();
+        if (devs.Count == 0) { Msg("Mikrofón s tlačidlami sa nenašiel (Možnosti → Zariadenie → Zoznam HID)."); return; }
+        if (_hid.Start(devs) > 0) { DotMic.Fill = (Brush)FindResource("Ok"); TxtHeaderMic.Text = devs[0].Name + ": pripravený"; }
         if (profile.Bindings.Count == 0) Msg("Tlačidlá nie sú naučené: Možnosti → Zariadenie.");
     }
 
     private void OnHidError(string m) => Dispatcher.Invoke(() => { DotMic.Fill = (Brush)FindResource("Rec"); Msg(m); });
 
-    private void OnHidReport(byte[] report)
+    private void OnHidReport(string source, byte[] report)
     {
-        var events = _mapper?.Process(report); if (events == null) return;
+        var events = _mapper?.Process(source, report); if (events == null) return;
         foreach (var ev in events.Where(x => x.Pressed)) Dispatcher.Invoke(() => HandleAction(ev.Action));
     }
 

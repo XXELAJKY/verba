@@ -21,9 +21,9 @@ public partial class SettingsWindow : Window
     private readonly List<Action> _commit = new();
     private ComboBox _cmbModel = null!, _cmbAudio = null!;
     private readonly Dictionary<DictationAction, TextBlock> _bindText = new();
-    private readonly HidDeviceListener _learn = new();
+    private readonly HidMultiListener _learn = new();
     private HidButtonProfile? _workProfile;
-    private byte[] _prevReport = Array.Empty<byte>();
+    private readonly Dictionary<string, byte[]> _prevReports = new();
     private DictationAction? _learning;
     private TextBlock _hidStatus = null!;
 
@@ -251,6 +251,14 @@ public partial class SettingsWindow : Window
         _bindPanel = new StackPanel();
         h.Children.Add(_bindPanel);
         RebuildBindings();
+        var diag = new Expander { Header = "Zoznam HID zariadení (diagnostika)", Margin = new Thickness(0, 8, 0, 0) };
+        var diagBox = new TextBox { IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 11, MaxHeight = 160, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        diag.Expanded += (_, _) =>
+        {
+            try { diagBox.Text = string.Join("\n", HidDeviceListener.ListDevices().OrderBy(d => d.VendorId).Select(d => $"VID {d.VendorId:X4}  PID {d.ProductId:X4}  {HidSources.KeyOf(d.Path)}  {d.Name}")); }
+            catch (Exception ex) { diagBox.Text = "Nepodarilo sa načítať: " + ex.Message; }
+        };
+        diag.Content = diagBox; h.Children.Add(diag);
         _commit.Add(() => { Result.SelectedMicModel = (string)_cmbModel.SelectedItem; Result.AudioDeviceIndex = Math.Max(0, _cmbAudio.SelectedIndex); });
         BuildPedal(h);
     }
@@ -272,8 +280,9 @@ public partial class SettingsWindow : Window
         _bindPanel.Children.Clear(); _bindText.Clear();
         _workProfile = CurrentProfile();
         if (!_workProfile.HasButtons) { _hidStatus.Text = "Tento mikrofón nemá ovládacie tlačidlá. Ovláda sa myšou a skratkami Ctrl+Alt+F1 až F5."; return; }
-        var dev = HidDeviceListener.ListDevices(_workProfile.VendorId).FirstOrDefault();
-        _hidStatus.Text = dev == null ? "Zariadenie sa nenašlo. Pripojte mikrofón a otvorte okno znova." : $"Nájdené: {dev.Name}";
+        var devs = HidMultiListener.ListFor(_workProfile);
+        var dev = devs.FirstOrDefault();
+        _hidStatus.Text = dev == null ? "Zariadenie sa nenašlo. Pripojte mikrofón a otvorte okno znova, alebo pozrite Zoznam HID nižšie." : $"Nájdené: {dev.Name} (VID {dev.VendorId:X4}, PID {dev.ProductId:X4}, rozhraní: {devs.Count})";
         foreach (var a in Enum.GetValues<DictationAction>().Where(x => x != DictationAction.None))
         {
             var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
@@ -281,7 +290,7 @@ public partial class SettingsWindow : Window
             DockPanel.SetDock(learn, Dock.Right);
             var txt = new TextBlock { Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 0, 0), FontFamily = new FontFamily("Consolas") };
             var act = a;
-            learn.Click += (_, _) => StartLearn(act, dev!);
+            learn.Click += (_, _) => StartLearn(act, devs);
             row.Children.Add(learn);
             row.Children.Add(new TextBlock { Text = act.ToString(), Width = 140 });
             row.Children.Add(txt);
@@ -293,32 +302,34 @@ public partial class SettingsWindow : Window
     private void ShowBinding(DictationAction a)
     {
         var b = _workProfile!.Bindings.FirstOrDefault(x => x.Action == a);
-        _bindText[a].Text = b == null ? "nenaučené" : $"bajt {b.ByteIndex} · 0x{b.Mask:X2}";
+        _bindText[a].Text = b == null ? "nenaučené" : $"{b.Source ?? "?"} · bajt {b.ByteIndex} · 0x{b.Mask:X2}";
     }
 
-    private void StartLearn(DictationAction a, HidDeviceInfo dev)
+    private void StartLearn(DictationAction a, IReadOnlyList<HidDeviceInfo> devs)
     {
         _learn.Stop();
-        _learning = a; _prevReport = Array.Empty<byte>();
+        _learning = a; _prevReports.Clear();
         _bindText[a].Text = "čakám na stlačenie tlačidla…";
         _learn.ReportReceived -= OnLearnReport; _learn.ReportReceived += OnLearnReport;
         _learn.Error -= OnLearnError; _learn.Error += OnLearnError;
-        _learn.Start(dev.Path);
+        int ok = _learn.Start(devs);
+        if (ok == 0) _hidStatus.Text = "Rozhrania mikrofónu sa nepodarilo otvoriť (drží ich iný program?).";
+        else _hidStatus.Text = $"Počúvam {ok} z {_learn.Total} rozhraní. Stlačte tlačidlo na mikrofóne.";
     }
 
     private void OnLearnError(string m) => Dispatcher.Invoke(() => _hidStatus.Text = m);
 
-    private void OnLearnReport(byte[] report)
+    private void OnLearnReport(string source, byte[] report)
     {
-        var prev = _prevReport; _prevReport = report;
+        var prev = _prevReports.TryGetValue(source, out var pv) ? pv : Array.Empty<byte>(); _prevReports[source] = report;
         if (_learning is not { } a || _workProfile == null) return;
         var bits = HidButtonMapper.NewlySetBits(prev, report);
         if (bits.Count == 0) return;
         var (idx, mask) = bits[0];
         Dispatcher.Invoke(() =>
         {
-            _workProfile.Bindings.RemoveAll(x => x.Action == a || (x.ByteIndex == idx && x.Mask == mask));
-            _workProfile.Bindings.Add(new HidButtonBinding(idx, mask, a));
+            _workProfile.Bindings.RemoveAll(x => x.Action == a || (x.ByteIndex == idx && x.Mask == mask && x.Source == source));
+            _workProfile.Bindings.Add(new HidButtonBinding(idx, mask, a, source));
             _workProfile.Verified = true;
             _learning = null; _learn.Stop();
             foreach (var act in _bindText.Keys.ToList()) ShowBinding(act);
