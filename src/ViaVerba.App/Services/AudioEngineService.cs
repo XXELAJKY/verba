@@ -106,6 +106,19 @@ public class AudioEngineService : IDisposable
         catch { _sessionPath = null; throw; }
     }
 
+    /// <summary>Zalozi novy prazdny diktat BEZ nahravania: relacia je pozastavena na zaciatku, nahravanie zacne az RecordHere (REC).</summary>
+    public void BeginSessionPaused(string targetWavPath, int deviceIndex, int sampleRate, int channels)
+    {
+        StopAll();
+        Directory.CreateDirectory(Path.GetDirectoryName(targetWavPath)!);
+        _fmt = new WaveFormat(sampleRate, 16, channels);
+        using (new WaveFileWriter(targetWavPath, _fmt)) { }
+        _sessionPath = targetWavPath; _deviceIndex = deviceIndex; SessionEditedInside = false;
+        try { _audioReader = new AudioFileReader(targetWavPath); } catch { _audioReader = null; }
+        Mode = EngineMode.PausedRecording;
+        StateChanged?.Invoke();
+    }
+
     /// <summary>Otvori existujuci rozpracovany diktat (napr. po pade programu) ako pozastavenu relaciu.</summary>
     public void OpenSession(string wavPath, int deviceIndex)
     {

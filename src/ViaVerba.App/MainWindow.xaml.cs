@@ -229,6 +229,7 @@ public partial class MainWindow : Window
             _mini.StopB += () => BtnStopB_Click(this, rs);
             _mini.Finish += () => FinishDictation(openMain: true);
             _mini.Expand += () => HideMini();
+            _mini.SeekTo += sec => { if (_audio.Mode != EngineMode.Recording) _audio.SeekAbsolute(TimeSpan.FromSeconds(sec)); };
             _mini.TargetChanged += t => SetTarget(t);
             _mini.Output += () => ToggleOutput();
             _mini.Loaded += (_, _) =>
@@ -264,7 +265,8 @@ public partial class MainWindow : Window
         var len = IsRecording ? _audio.TotalDuration : _audio.Mode is EngineMode.Playing or EngineMode.PausedPlaying ? _audio.TotalDuration : TimeSpan.FromSeconds(Selected?.DurationSeconds ?? 0);
         _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, len, _audio.CurrentLevel,
             _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text,
-            IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName, S.PlaybackOnDictaphone);
+            IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName, S.PlaybackOnDictaphone,
+            (IsRecording ? _recording?.IndexMarkersSec : Selected?.IndexMarkersSec) ?? new List<int>());
     }
 
     private void BtnMini_Click(object s, RoutedEventArgs e) => ShowMini();
@@ -694,7 +696,12 @@ public partial class MainWindow : Window
         if (_audio.Mode is EngineMode.Recording or EngineMode.Playing) _audio.Pause();
     }
 
-    private void BtnNew_Click(object sender, RoutedEventArgs e)
+    private bool _livePending;   // novy diktat zalozeny bez nahravania: zivy prepis sa spusti az pri prvom REC
+
+    private void BtnNew_Click(object sender, RoutedEventArgs e) => NewDictation(startRecording: true);
+
+    /// <summary>Novy diktat. startRecording=false (tlacidlo NEW na mikrofone): otvori mini prehravac na zaciatku prazdneho diktatu, nahrava az REC.</summary>
+    private void NewDictation(bool startRecording)
     {
         if (IsRecording) return;
         if (_prepisTab) ShowTab(false);
@@ -708,14 +715,21 @@ public partial class MainWindow : Window
             Author = S.DefaultAuthor, RecordType = "Diktát", Note = TxtComment.Text, FormatLabel = $"WAV {S.SampleRate / 1000.0:0.#} kHz",
             CreatedAt = DateTime.Now, DeviceModel = S.SelectedMicModel, InFolderSince = DateTime.Now
         };
-        _recording.AddHistory("Nahrávanie spustené", S.SelectedMicModel);
-        try { _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels); _storage.SaveMetadata(_recording); }
+        _recording.AddHistory(startRecording ? "Nahrávanie spustené" : "Diktát založený", S.SelectedMicModel);
+        try
+        {
+            if (startRecording) _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels);
+            else _audio.BeginSessionPaused(path, S.AudioDeviceIndex, S.SampleRate, S.Channels);
+            _storage.SaveMetadata(_recording);
+        }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        StartLiveIfNeeded();
+        _livePending = !startRecording;
+        if (startRecording) StartLiveIfNeeded();
         SelectNode("work");
         LoadFolder(path);
-        Msg("Nahrávam: " + name + "  ·  ■ Stop, návrat a prehranie, ● pokračovať, na konci Ukončiť diktát");
-        if (S.MiniPlayerOnNew) ShowMini();
+        Msg(startRecording ? "Nahrávam: " + name + "  ·  ■ Stop, návrat a prehranie, ● pokračovať, na konci Ukončiť diktát"
+                           : "Nový diktát pripravený: " + name + "  ·  REC začne nahrávať");
+        if (S.MiniPlayerOnNew || !startRecording) ShowMini();
     }
 
     /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
@@ -737,8 +751,14 @@ public partial class MainWindow : Window
         bool editedInside = _audio.SessionEditedInside;
         var liveText = StopLive();
         _audio.StopAll();
-        _recording = null;
+        _recording = null; _livePending = false;
         if (it == null) { LoadFolder(); return; }
+        if (dur.TotalSeconds < 0.3)   // nic sa nenahralo (len NEW a Ukoncit): prazdny diktat sa zahodi
+        {
+            try { _storage.DeletePermanently(it); } catch { }
+            LoadFolder(); Msg("Prázdny diktát sa zahodil."); _mini?.Note("Prázdny diktát zahodený");
+            return;
+        }
         string target;
         try
         {
@@ -780,7 +800,7 @@ public partial class MainWindow : Window
     {
         if (!_audio.HasSession) { BtnNew_Click(sender, e); return; }
         if (_audio.Mode == EngineMode.Recording) _audio.Pause();
-        else { try { _audio.RecordHere(); } catch (Exception ex) { Msg("Nahrávanie sa nepodarilo: " + ex.Message); } }
+        else { if (_livePending) { _livePending = false; StartLiveIfNeeded(); } try { _audio.RecordHere(); } catch (Exception ex) { Msg("Nahrávanie sa nepodarilo: " + ex.Message); } }
     }
 
     private void CmbRecMode_SelectionChanged(object s, SelectionChangedEventArgs e)
@@ -1056,7 +1076,7 @@ public partial class MainWindow : Window
         switch (a)
         {
             case DictationAction.Record: BtnRec_Click(this, rs); break;
-            case DictationAction.NewDictation: BtnNew_Click(this, rs); break;
+            case DictationAction.NewDictation: NewDictation(startRecording: false); break;   // NEW na mikrofone: mini prehravac, nahrava az REC
             case DictationAction.Stop: if (_audio.Mode is EngineMode.Recording or EngineMode.Playing) _audio.Pause(); break;   // ako STOP na mikrofone v ODMS; ukoncenie diktatu: F3 alebo tlacidlo
             case DictationAction.Play: if (_audio.Mode != EngineMode.Playing) BtnPlay_Click(this, rs); break;
             case DictationAction.Pause: _audio.Pause(); break;

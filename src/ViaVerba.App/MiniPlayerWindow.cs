@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Shapes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -11,6 +14,7 @@ namespace ViaVerba;
 public class MiniPlayerWindow : Window
 {
     public event Action? Rew, Play, Fw, Rec, StopB, Finish, Expand, Output;
+    public event Action<double>? SeekTo;   // klik na pas polohy (sekundy)
     private readonly Button _out;
     public event Action<FinishTarget>? TargetChanged;
 
@@ -18,10 +22,14 @@ public class MiniPlayerWindow : Window
     private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _time = new() { FontFamily = new FontFamily("Consolas"), FontWeight = FontWeights.SemiBold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly TextBlock _len = new() { FontSize = 11, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Right };
-    private readonly ProgressBar _level = new() { Height = 6, Maximum = 100, BorderThickness = new Thickness(0), Margin = new Thickness(10, 0, 10, 6) };
+    private readonly ProgressBar _level = new() { Height = 10, Maximum = 100, BorderThickness = new Thickness(0), Margin = new Thickness(10, 0, 10, 6) };
     private readonly Button _play, _rec, _fin;
     private readonly TextBlock _finTo = new() { FontSize = 10.5, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button _segFons, _segPrepis, _segDone;
+    private const double TrackW = 640;
+    private readonly Canvas _track = new() { Width = TrackW, Height = 22, Margin = new Thickness(10, 0, 10, 4), HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+    private readonly Rectangle _trkBg, _trkFill, _trkPos;
+    private double _trackScale;
 
     /// <summary>Zatvorit smie len hlavne okno; inak (Alt+F4, panel uloh) sa mini len rozbali do celeho okna.</summary>
     public bool AllowClose { get; set; }
@@ -95,6 +103,14 @@ public class MiniPlayerWindow : Window
         _liveText.TextWrapping = TextWrapping.Wrap; _liveText.MaxHeight = 60; _liveText.FontSize = 12;
         sp.Children.Add(_live);
 
+        // pas polohy v nahravke: zelena = uz nahrane, cerveny kurzor = kde som, oranzove ciarky = znacky; klik = skok (mimo nahravania)
+        _trkBg = new Rectangle { Width = TrackW, Height = 16, Fill = (Brush)FindResource("BrandSoft"), RadiusX = 3, RadiusY = 3 };
+        _trkFill = new Rectangle { Width = 0, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0xBF, 0xE3, 0xCE)), RadiusX = 3, RadiusY = 3 };
+        _trkPos = new Rectangle { Width = 3, Height = 20, Fill = (Brush)FindResource("Rec"), RadiusX = 1, RadiusY = 1 };
+        _track.Children.Add(_trkBg); _track.Children.Add(_trkFill); _track.Children.Add(_trkPos);
+        Canvas.SetTop(_trkBg, 2); Canvas.SetTop(_trkFill, 2); Canvas.SetTop(_trkPos, 0);
+        _track.MouseLeftButtonDown += (_, e) => { if (_trackScale > 0) SeekTo?.Invoke(Math.Clamp(e.GetPosition(_track).X / TrackW, 0, 1) * _trackScale); };
+        sp.Children.Add(_track);
         _level.Foreground = (Brush)FindResource("Ok"); _level.Background = (Brush)FindResource("BrandSoft");
         sp.Children.Add(_level);
         sp.Children.Add(new TextBlock { Text = "Vždy navrchu · tlačidlá mikrofónu a Ctrl+Alt+F1–F5 fungujú aj tu · ťahajte za lištu", FontSize = 11, Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 10, 8) });
@@ -138,15 +154,27 @@ public class MiniPlayerWindow : Window
     public void Note(string text) { _note = text; _noteUntil = DateTime.Now.AddSeconds(4); }
 
     public void Sync(string author, TimeSpan pos, TimeSpan len, double level, bool recording, bool playing, FinishTarget target, bool fonsEnabled, string targetLabel,
-        bool hasSession, bool canDone, string? selected, bool dictaphone)
+        bool hasSession, bool canDone, string? selected, bool dictaphone, IReadOnlyList<int> marks)
     {
         _out.Content = dictaphone ? "🎙 Diktafón" : "🔈 Reproduktory";
         _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "");
-        _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? "■ Zastavené" : "Pripravené";
+        _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? (len <= TimeSpan.Zero ? "Pripravené: stlačte ●" : "■ Zastavené") : "Pripravené";
         _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));
         if (_note != null && DateTime.Now < _noteUntil && !hasSession) _state.Text = _note;
         _time.Text = Fmt(pos); _len.Text = "dĺžka " + Fmt(len);
         _level.Value = Math.Min(100, level * 120.0);
+        // pas polohy: mierka aspon 60 s, potom podla dlzky; kurzor = aktualna pozicia
+        double lenS = Math.Max(0, len.TotalSeconds), posS = Math.Clamp(pos.TotalSeconds, 0, Math.Max(lenS, 0));
+        _trackScale = Math.Max(60, lenS);
+        _trkFill.Width = Math.Clamp(lenS / _trackScale * TrackW, 0, TrackW);
+        Canvas.SetLeft(_trkPos, Math.Clamp(posS / _trackScale * TrackW - 1.5, 0, TrackW - 3));
+        _trkPos.Visibility = hasSession || playing || lenS > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var o in _track.Children.OfType<Rectangle>().Where(r => (string?)r.Tag == "mark").ToList()) _track.Children.Remove(o);
+        foreach (var m in marks)
+        {
+            var r = new Rectangle { Tag = "mark", Width = 2, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E)), IsHitTestVisible = false };
+            Canvas.SetLeft(r, Math.Clamp(m / _trackScale * TrackW - 1, 0, TrackW - 2)); Canvas.SetTop(r, 2); _track.Children.Add(r);
+        }
         _play.Content = playing ? "❚❚" : "▶";
         _rec.IsEnabled = !recording;
         _rec.ToolTip = hasSession ? "Nahrávať od pozície" : "Nový diktát";
