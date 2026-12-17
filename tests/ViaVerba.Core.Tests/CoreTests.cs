@@ -533,3 +533,20 @@ public class HidButtonLabelTests
         Assert.Equal(ViaVerba.Hid.DictationAction.FinishDictation, b.Action); Assert.Equal("F4", b.Label); Assert.Equal("mi_00", b.Source);
     }
 }
+
+public class Rm4110nPresetTests
+{
+    [Fact]
+    public void Preset_IsCopy_AndMapsRecAndFinish()
+    {
+        var b = ViaVerba.Hid.HidButtonProfile.BuiltIn[0];
+        var p = b.WithRm4110nPreset();
+        Assert.Empty(b.Bindings);                       // vstavany profil sa nemeni
+        Assert.Equal(7, p.Bindings.Count);
+        var m = new ViaVerba.Hid.HidButtonMapper(p);
+        var ev = m.Process("mi_00", new byte[] { 0, 0x10, 0, 0 });
+        Assert.Contains(ev, e => e.Action == ViaVerba.Hid.DictationAction.Record && e.Pressed);
+        ev = m.Process("mi_00", new byte[] { 0, 0x10, 0, 0x40 });
+        Assert.Contains(ev, e => e.Action == ViaVerba.Hid.DictationAction.FinishDictation && e.Pressed);
+    }
+}

@@ -66,6 +66,26 @@ public class HidButtonProfile
     public const int OlympusVendorId = 0x07B4;
     public const int OmSystemVendorId = 0x33A2;   // OM Digital Solutions: RM-4110N (PID 029A) a novsie
     public const int PhilipsVendorId = 0x0911;
+    public const int Rm4110nProductId = 0x029A;
+
+    /// <summary>Predvolene mapovanie pre OM System RecMic II RM-4110N (VID 33A2, PID 029A). Bity zistene na realnom zariadeniu (rozhranie mi_00); I a F1-F3 nie su zname, nastavia sa uceni.</summary>
+    public static IReadOnlyList<HidButtonBinding> Rm4110nPreset { get; } = new[]
+    {
+        new HidButtonBinding(1, 0x10, DictationAction.Record, "mi_00", "REC"),
+        new HidButtonBinding(1, 0x01, DictationAction.Stop, "mi_00", "STOP"),
+        new HidButtonBinding(1, 0x02, DictationAction.Play, "mi_00", "PLAY"),
+        new HidButtonBinding(1, 0x40, DictationAction.Rewind, "mi_00", "REW"),
+        new HidButtonBinding(1, 0x08, DictationAction.FastForward, "mi_00", "FF"),
+        new HidButtonBinding(2, 0x04, DictationAction.NewDictation, "mi_00", "NEW"),
+        new HidButtonBinding(3, 0x40, DictationAction.FinishDictation, "mi_00", "F4"),
+    };
+
+    /// <summary>Kopia profilu s predvolenym mapovanim RM-4110N (povodny objekt sa nemeni).</summary>
+    public HidButtonProfile WithRm4110nPreset() => new()
+    {
+        Name = Name, VendorId = VendorId, ProductIds = ProductIds.ToList(), HasButtons = HasButtons, Verified = true,
+        Bindings = Rm4110nPreset.ToList(),
+    };
 
     /// <summary>Olympus profil berie aj novy kod vyrobcu OM System.</summary>
     public bool MatchesVendor(int vid) => VendorId != 0 && (vid == VendorId || (VendorId == OlympusVendorId && vid == OmSystemVendorId));

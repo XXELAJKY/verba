@@ -184,7 +184,7 @@ public partial class MainWindow : Window
     {
         var t = S.EffectiveFinishTarget;
         var label = t switch { FinishTarget.Fons => "→ NIS FONS", FinishTarget.Prepis => "→ Na prepis", _ => "→ Hotové" };
-        TxtFinishTo.Text = label; TxtDoneTo.Text = label;
+        TxtFinishTo.Text = label;
         var on = (Brush)FindResource("Brand");
         foreach (var b in new[] { SegFons, SegPrepis, SegDone })
         {
@@ -228,11 +228,6 @@ public partial class MainWindow : Window
             _mini.Rec += () => BtnRec_Click(this, rs);
             _mini.StopB += () => BtnStopB_Click(this, rs);
             _mini.Finish += () => FinishDictation(openMain: false);
-            _mini.Done += () =>
-            {
-                if (IsRecording) FinishDictation(openMain: true);          // ulozi a prepne na velke okno
-                else HideMini();                                             // po Ukoncit diktat: len prepne na velke okno
-            };
             _mini.Expand += () => HideMini();
             _mini.TargetChanged += t => SetTarget(t);
             _mini.Output += () => ToggleOutput();
@@ -686,7 +681,6 @@ public partial class MainWindow : Window
         BtnPlayBtn.Content = _audio.Mode is EngineMode.Playing ? "❚❚" : "▶";
         BtnRecBtn.IsEnabled = rec && _audio.Mode != EngineMode.Recording;
         BtnNewBig.IsEnabled = !rec; BtnNewArrow.IsEnabled = !rec;
-        BtnFinishedBig.IsEnabled = !rec;
         TxtStMode.Text = _audio.Mode switch
         {
             EngineMode.Recording => "● Nahrávam", EngineMode.Playing => "Prehrávam",
@@ -725,7 +719,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Ukoncit diktat (Finish dictation): presun z Rozpracovanych do zvoleneho priecinka a jeho zobrazenie.</summary>
-    private void BtnStop_Click(object sender, RoutedEventArgs e) => FinishDictation(openMain: _mini == null);
+    /// <summary>Jedno tlacidlo Ukoncit diktat: pocas nahravania ulozi diktat, inak vybrane diktaty presunie do zvoleneho ciela (byvale Hotove).</summary>
+    private void BtnStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsRecording) FinishDictation(openMain: _mini == null);
+        else BtnFinished_Click(sender, e);
+    }
 
     /// <summary>Ukoncit diktat. Z mini prehravaca zostava mini otvoreny (dalsi diktat), z hlavneho okna sa ukaze hlavne okno.</summary>
     private void FinishDictation(bool openMain)
@@ -1021,13 +1020,14 @@ public partial class MainWindow : Window
         TxtHeaderMic.Text = profile.Name;
         DotMic.Fill = Brushes.Gray;
         if (!profile.HasButtons || profile.VendorId == 0) return;
-        _mapper = new HidButtonMapper(profile);
         _hid.ReportReceived -= OnHidReport; _hid.ReportReceived += OnHidReport;
         _hid.Error -= OnHidError; _hid.Error += OnHidError;
         var pd = S.Pedal;   // mikrofón nesmie zobrať pedál (Olympus má rovnakého výrobcu)
         var devs = HidMultiListener.ListFor(profile)
             .Where(d => !(pd.Enabled && pd.IsConfigured && pd.VendorId == d.VendorId && pd.ProductId != 0 && pd.ProductId == d.ProductId)).ToList();
         if (devs.Count == 0) { Msg("Mikrofón s tlačidlami sa nenašiel (Možnosti → Zariadenie → Zoznam HID)."); return; }
+        if (profile.Bindings.Count == 0 && devs.Any(d => d.ProductId == HidButtonProfile.Rm4110nProductId)) profile = profile.WithRm4110nPreset();   // RM-4110N funguje hneď, bez ručného učenia
+        _mapper = new HidButtonMapper(profile);
         if (_hid.Start(devs) > 0) { DotMic.Fill = (Brush)FindResource("Ok"); TxtHeaderMic.Text = devs[0].Name + ": pripravený"; }
         if (profile.Bindings.Count == 0) Msg("Tlačidlá nie sú naučené: Možnosti → Zariadenie.");
     }
@@ -1064,7 +1064,7 @@ public partial class MainWindow : Window
             case DictationAction.FastForward: BtnFw_Click(this, rs); break;
             case DictationAction.Index: BtnMarker_Click(this, rs); break;
             case DictationAction.Send: BtnSend_Click(this, rs); break;
-            case DictationAction.FinishDictation: BtnStop_Click(this, rs); break;   // ako F3 / Ukončiť diktát
+            case DictationAction.FinishDictation: FinishDictation(openMain: _mini == null); break;   // ako F3 / Ukončiť diktát
         }
     }
 
@@ -1075,7 +1075,7 @@ public partial class MainWindow : Window
         {
             case 1: HandleAction(DictationAction.Record); break;
             case 2: _audio.Pause(); break;
-            case 3: BtnStop_Click(this, rs); break;
+            case 3: FinishDictation(openMain: _mini == null); break;
             case 4: BtnMarker_Click(this, rs); break;
             case 5: BtnSend_Click(this, rs); break;
         }

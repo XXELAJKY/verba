@@ -105,11 +105,8 @@
                         <Button Style="{StaticResource RoundBtn}" Content="🗑" ToolTip="Zmazať vybrané diktáty (Del)" Click="BtnDelete_Click"/>
                         <Button x:Name="BtnRecBtn" Style="{StaticResource RoundBtn}" Margin="8,0,0,0" Background="{StaticResource Rec}" Foreground="White" Content="●" ToolTip="Nahrávať od tejto pozície" Click="BtnRec_Click" IsEnabled="False"/>
                         <Button x:Name="BtnStopB" Style="{StaticResource RoundBtn}" Content="■" ToolTip="Stop: zastaví nahrávanie alebo prehrávanie, diktát zostáva otvorený (STOP na mikrofóne, Ctrl+Alt+F2)" Click="BtnStopB_Click"/>
-                        <Button x:Name="BtnStopRec" Style="{StaticResource PillBtn}" Background="#1F2328" Margin="8,0,0,0" Click="BtnStop_Click" IsEnabled="False" ToolTip="Finish dictation: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)">
+                        <Button x:Name="BtnStopRec" Style="{StaticResource PillBtn}" Background="#1F2328" Margin="8,0,0,0" Click="BtnStop_Click" ToolTip="Ukončiť diktát: uloží diktát do zvoleného cieľa. Mimo nahrávania presunie vybrané diktáty do cieľa. (Ctrl+Alt+F3 a tlačidlo F4 na mikrofóne len ukončia nahrávanie)">
                             <StackPanel><TextBlock Text="Ukončiť diktát" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtFinishTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
-                        </Button>
-                        <Button x:Name="BtnFinishedBig" Style="{StaticResource PillBtn}" Background="{StaticResource Rec}" Margin="6,0,0,0" Click="BtnFinished_Click" ToolTip="Vybrané (už uložené) diktáty presunie do zvoleného cieľa">
-                            <StackPanel><TextBlock Text="Hotové" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="TxtDoneTo" Text="→ Hotové" FontSize="10.5" Opacity="0.85" HorizontalAlignment="Center"/></StackPanel>
                         </Button>
                         <TextBlock Text="Uložiť do" Foreground="{StaticResource Mut}" VerticalAlignment="Center" Margin="18,0,6,0"/>
                         <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="16" Background="White" VerticalAlignment="Center" Padding="2">

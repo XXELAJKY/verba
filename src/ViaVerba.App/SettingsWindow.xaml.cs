@@ -317,10 +317,13 @@ public partial class SettingsWindow : Window
             _rows.Add(r); ShowRow(r);
             _bindPanel.Children.Add(r.Box);
         }
+        if (_workProfile.Bindings.Count == 0 && devs.Any(d => d.ProductId == HidButtonProfile.Rm4110nProductId)) ApplyRm4110nPreset();   // prvé otvorenie s RM-4110N: rovno predvyplnené
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         var def = new Button { Content = "Predvolené funkcie", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), ToolTip = "Nastaví funkcie podľa tlačidiel RecMic (REC, STOP, PLAY, REW, FF, NEW, I, F4). Rozpoznané tlačidlá ostanú." };
         def.Click += (_, _) => { foreach (var r in _rows) { r.Action = r.Label.Default; r.Combo.SelectedIndex = Math.Max(0, HidButtonLabel.Offered.ToList().IndexOf(r.Action)); } };
-        btns.Children.Add(def); _bindPanel.Children.Add(btns);
+        var rm = new Button { Content = "Predvolené pre RM-4110N", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Rozpoznané tlačidlá a funkcie pre OM System RecMic II RM-4110N (REC, STOP, PLAY, REW, FF, NEW, F4). Tlačidlo I a F1 až F3 sa naučia pomocou „Zistiť“." };
+        rm.Click += (_, _) => ApplyRm4110nPreset();
+        btns.Children.Add(def); btns.Children.Add(rm); _bindPanel.Children.Add(btns);
         // zivy odpoc: tlacidlo, ktore stlacite, sa v zozname rozsvieti
         if (devs.Count > 0)
         {
@@ -328,6 +331,16 @@ public partial class SettingsWindow : Window
             _learn.Error -= OnLearnError; _learn.Error += OnLearnError;
             int ok = _learn.Start(devs);
             _hidStatus.Text += ok > 0 ? $" · počúvam {ok} z {_learn.Total}. Stlačte tlačidlo na mikrofóne, riadok sa rozsvieti." : " · rozhrania sa nepodarilo otvoriť.";
+        }
+    }
+
+    private void ApplyRm4110nPreset()
+    {
+        foreach (var b in HidButtonProfile.Rm4110nPreset)
+        {
+            var r = _rows.FirstOrDefault(x => x.Label.Key == b.Label); if (r == null) continue;
+            r.Idx = b.ByteIndex; r.Mask = b.Mask; r.Source = b.Source; r.Action = b.Action;
+            r.Combo.SelectedIndex = Math.Max(0, HidButtonLabel.Offered.ToList().IndexOf(r.Action)); ShowRow(r);
         }
     }
 
