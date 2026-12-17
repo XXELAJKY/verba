@@ -74,7 +74,7 @@ public class MiniPlayerWindow : Window
         Round("▶▶", "Pretočiť vpred", () => Fw?.Invoke());
         _rec = Round("●", "Nahrávať od pozície", () => Rec?.Invoke(), (Brush)FindResource("Rec"));
         Round("■", "Stop: diktát zostáva otvorený", () => StopB?.Invoke());
-        var fin = _fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Ukončiť diktát: uloží diktát do zvoleného cieľa (Ctrl+Alt+F3)");
+        var fin = _fin = Pill("Ukončiť diktát", _finTo, new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)), "Ukončiť diktát: uloží diktát do zvoleného cieľa a prepne na veľké okno (Ctrl+Alt+F3)");
         fin.Margin = new Thickness(8, 0, 0, 0); fin.Click += (_, _) => Finish?.Invoke(); btns.Children.Add(fin);
         row.Children.Add(btns);
         sp.Children.Add(row);
@@ -151,7 +151,7 @@ public class MiniPlayerWindow : Window
         _rec.IsEnabled = !recording;
         _rec.ToolTip = hasSession ? "Nahrávať od pozície" : "Nový diktát";
         _fin.IsEnabled = hasSession;
-        _fin.ToolTip = "Ukončiť diktát: uloží diktát, mini zostáva pripravený na ďalší diktát (Ctrl+Alt+F3)";
+        _fin.ToolTip = "Ukončiť diktát: uloží diktát a prepne na veľké okno (Ctrl+Alt+F3)";
         _finTo.Text = targetLabel;
         _segFons.Visibility = fonsEnabled ? Visibility.Visible : Visibility.Collapsed;
         foreach (var b in new[] { _segFons, _segPrepis, _segDone })
