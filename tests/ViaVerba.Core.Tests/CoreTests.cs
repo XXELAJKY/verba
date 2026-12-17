@@ -504,3 +504,32 @@ public class HidOmSystemTests
         Assert.Equal("main", ViaVerba.Hid.HidSources.KeyOf(@"\\?\hid#vid_1&pid_2#x"));
     }
 }
+
+public class HidButtonLabelTests
+{
+    [Fact]
+    public void Defaults_MatchRecMicButtons()
+    {
+        var d = ViaVerba.Hid.HidButtonLabel.RecMic.ToDictionary(x => x.Key, x => x.Default);
+        Assert.Equal(ViaVerba.Hid.DictationAction.Record, d["REC"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.Stop, d["STOP"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.Play, d["PLAY"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.Rewind, d["REW"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.FastForward, d["FF"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.NewDictation, d["NEW"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.Index, d["I"]);
+        Assert.Equal(ViaVerba.Hid.DictationAction.FinishDictation, d["F4"]);
+        Assert.All(ViaVerba.Hid.HidButtonLabel.RecMic, l => Assert.Contains(l.Default, ViaVerba.Hid.HidButtonLabel.Offered));
+    }
+
+    [Fact]
+    public void Binding_WithLabelAndFinish_RoundTripsThroughSettings()
+    {
+        var s = new ViaVerba.Models.AppSettings();
+        s.HidProfiles.Add(new ViaVerba.Hid.HidButtonProfile { Name = "t", VendorId = 0x33A2, Bindings = { new ViaVerba.Hid.HidButtonBinding(1, 0x08, ViaVerba.Hid.DictationAction.FinishDictation, "mi_00", "F4") } });
+        var json = System.Text.Json.JsonSerializer.Serialize(s);
+        var back = System.Text.Json.JsonSerializer.Deserialize<ViaVerba.Models.AppSettings>(json)!;
+        var b = back.HidProfiles[0].Bindings[0];
+        Assert.Equal(ViaVerba.Hid.DictationAction.FinishDictation, b.Action); Assert.Equal("F4", b.Label); Assert.Equal("mi_00", b.Source);
+    }
+}

@@ -20,11 +20,9 @@ public partial class SettingsWindow : Window
     private TextBox? _authorBox;
     private readonly List<Action> _commit = new();
     private ComboBox _cmbModel = null!, _cmbAudio = null!;
-    private readonly Dictionary<DictationAction, TextBlock> _bindText = new();
-    private readonly HidMultiListener _learn = new();
+        private readonly HidMultiListener _learn = new();
     private HidButtonProfile? _workProfile;
     private readonly Dictionary<string, byte[]> _prevReports = new();
-    private DictationAction? _learning;
     private TextBlock _hidStatus = null!;
 
     private readonly string? _focusFolder;
@@ -245,7 +243,7 @@ public partial class SettingsWindow : Window
         h.Children.Add(testRow);
 
         h.Children.Add(new TextBlock { Text = "Tlačidlá mikrofónu", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
-        h.Children.Add(Note("Výrobné mapovanie nie je overené na reálnom zariadení. Kliknite na „Naučiť“ a potom stlačte tlačidlo na mikrofóne. Zatvorte ODMS, ak beží, lebo drží zariadenie."));
+        h.Children.Add(Note("Pri každom tlačidle vyberte funkciu. Tlačidlo sa rozpozná stlačením: stlačte ho na mikrofóne a riadok sa rozsvieti; ak sa nerozsvieti, kliknite pri ňom na „Zistiť“ a stlačte ho. „Predvolené funkcie“ nastaví REC, STOP, PLAY, REW, FF, NEW, I a F4."));
         _hidStatus = new TextBlock { Margin = new Thickness(0, 0, 0, 6), Foreground = (Brush)FindResource("Mut") };
         h.Children.Add(_hidStatus);
         _bindPanel = new StackPanel();
@@ -265,6 +263,17 @@ public partial class SettingsWindow : Window
 
     private StackPanel _bindPanel = null!;
 
+    private sealed class BtnRow
+    {
+        public HidButtonLabel Label = null!;
+        public DictationAction Action;
+        public int Idx = -1; public byte Mask; public string? Source;
+        public bool Learned => Idx >= 0;
+        public Border Box = null!; public TextBlock Info = null!; public Button Learn = null!; public ComboBox Combo = null!;
+    }
+    private readonly List<BtnRow> _rows = new();
+    private BtnRow? _learningRow;
+
     private HidButtonProfile CurrentProfile()
     {
         var name = (string)_cmbModel.SelectedItem;
@@ -276,64 +285,98 @@ public partial class SettingsWindow : Window
 
     private void RebuildBindings()
     {
-        _learn.Stop(); _learning = null;
-        _bindPanel.Children.Clear(); _bindText.Clear();
+        _learn.Stop(); _learningRow = null; _prevReports.Clear();
+        _bindPanel.Children.Clear(); _rows.Clear();
         _workProfile = CurrentProfile();
         if (!_workProfile.HasButtons) { _hidStatus.Text = "Tento mikrofón nemá ovládacie tlačidlá. Ovláda sa myšou a skratkami Ctrl+Alt+F1 až F5."; return; }
         var devs = HidMultiListener.ListFor(_workProfile);
         var dev = devs.FirstOrDefault();
         _hidStatus.Text = dev == null ? "Zariadenie sa nenašlo. Pripojte mikrofón a otvorte okno znova, alebo pozrite Zoznam HID nižšie." : $"Nájdené: {dev.Name} (VID {dev.VendorId:X4}, PID {dev.ProductId:X4}, rozhraní: {devs.Count})";
-        foreach (var a in Enum.GetValues<DictationAction>().Where(x => x != DictationAction.None))
+
+        // riadky = fyzicke tlacidla mikrofonu; funkcia sa vyberie zo zoznamu, tlacidlo sa rozpozna stlacenim
+        foreach (var lab in HidButtonLabel.RecMic)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-            var learn = new Button { Content = "Naučiť", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), IsEnabled = dev != null };
-            DockPanel.SetDock(learn, Dock.Right);
-            var txt = new TextBlock { Foreground = (Brush)FindResource("Mut"), Margin = new Thickness(10, 0, 0, 0), FontFamily = new FontFamily("Consolas") };
-            var act = a;
-            learn.Click += (_, _) => StartLearn(act, devs);
-            row.Children.Add(learn);
-            row.Children.Add(new TextBlock { Text = act.ToString(), Width = 140 });
-            row.Children.Add(txt);
-            _bindText[a] = txt; ShowBinding(a);
-            _bindPanel.Children.Add(row);
+            var old = _workProfile.Bindings.FirstOrDefault(x => x.Label == lab.Key);
+            var r = new BtnRow { Label = lab, Action = old?.Action ?? (_workProfile.Bindings.Count == 0 ? lab.Default : DictationAction.None) };
+            if (old != null) { r.Idx = old.ByteIndex; r.Mask = old.Mask; r.Source = old.Source; }
+            var dock = new DockPanel { Margin = new Thickness(6, 3, 6, 3) };
+            r.Learn = new Button { Content = "Zistiť", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), IsEnabled = devs.Count > 0, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Kliknite a stlačte toto tlačidlo na mikrofóne" };
+            DockPanel.SetDock(r.Learn, Dock.Right);
+            r.Info = new TextBlock { Foreground = (Brush)FindResource("Mut"), FontFamily = new FontFamily("Consolas"), Width = 190, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(r.Info, Dock.Right);
+            r.Combo = new ComboBox { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
+            foreach (var act in HidButtonLabel.Offered) r.Combo.Items.Add(HidButtonLabel.ActionTitle(act));
+            r.Combo.SelectedIndex = Math.Max(0, HidButtonLabel.Offered.ToList().IndexOf(r.Action));
+            var rr = r;
+            r.Combo.SelectionChanged += (_, _) => { rr.Action = HidButtonLabel.Offered[Math.Max(0, rr.Combo.SelectedIndex)]; };
+            DockPanel.SetDock(r.Combo, Dock.Right);
+            r.Learn.Click += (_, _) => StartLearn(rr, devs);
+            dock.Children.Add(r.Learn); dock.Children.Add(r.Info); dock.Children.Add(r.Combo);
+            dock.Children.Add(new TextBlock { Text = lab.Title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            r.Box = new Border { Child = dock, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent };
+            _rows.Add(r); ShowRow(r);
+            _bindPanel.Children.Add(r.Box);
+        }
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        var def = new Button { Content = "Predvolené funkcie", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), ToolTip = "Nastaví funkcie podľa tlačidiel RecMic (REC, STOP, PLAY, REW, FF, NEW, I, F4). Rozpoznané tlačidlá ostanú." };
+        def.Click += (_, _) => { foreach (var r in _rows) { r.Action = r.Label.Default; r.Combo.SelectedIndex = Math.Max(0, HidButtonLabel.Offered.ToList().IndexOf(r.Action)); } };
+        btns.Children.Add(def); _bindPanel.Children.Add(btns);
+        // zivy odpoc: tlacidlo, ktore stlacite, sa v zozname rozsvieti
+        if (devs.Count > 0)
+        {
+            _learn.ReportReceived -= OnLearnReport; _learn.ReportReceived += OnLearnReport;
+            _learn.Error -= OnLearnError; _learn.Error += OnLearnError;
+            int ok = _learn.Start(devs);
+            _hidStatus.Text += ok > 0 ? $" · počúvam {ok} z {_learn.Total}. Stlačte tlačidlo na mikrofóne, riadok sa rozsvieti." : " · rozhrania sa nepodarilo otvoriť.";
         }
     }
 
-    private void ShowBinding(DictationAction a)
-    {
-        var b = _workProfile!.Bindings.FirstOrDefault(x => x.Action == a);
-        _bindText[a].Text = b == null ? "nenaučené" : $"{b.Source ?? "?"} · bajt {b.ByteIndex} · 0x{b.Mask:X2}";
-    }
+    private void ShowRow(BtnRow r) => r.Info.Text = r.Learned ? $"{r.Source ?? "?"} · bajt {r.Idx} · 0x{r.Mask:X2}" : "nerozpoznané";
 
-    private void StartLearn(DictationAction a, IReadOnlyList<HidDeviceInfo> devs)
+    private void StartLearn(BtnRow r, IReadOnlyList<HidDeviceInfo> devs)
     {
-        _learn.Stop();
-        _learning = a; _prevReports.Clear();
-        _bindText[a].Text = "čakám na stlačenie tlačidla…";
-        _learn.ReportReceived -= OnLearnReport; _learn.ReportReceived += OnLearnReport;
-        _learn.Error -= OnLearnError; _learn.Error += OnLearnError;
-        int ok = _learn.Start(devs);
-        if (ok == 0) _hidStatus.Text = "Rozhrania mikrofónu sa nepodarilo otvoriť (drží ich iný program?).";
-        else _hidStatus.Text = $"Počúvam {ok} z {_learn.Total} rozhraní. Stlačte tlačidlo na mikrofóne.";
+        if (_learningRow != null) ShowRow(_learningRow);
+        _learningRow = r; r.Info.Text = "stlačte tlačidlo…";
+        if (!_learn.IsOpen) { _learn.ReportReceived -= OnLearnReport; _learn.ReportReceived += OnLearnReport; _learn.Start(devs); }
     }
 
     private void OnLearnError(string m) => Dispatcher.Invoke(() => _hidStatus.Text = m);
 
+    private void Flash(BtnRow r)
+    {
+        r.Box.Background = new SolidColorBrush(Color.FromRgb(0xD8, 0xF0, 0xE0)); r.Box.BorderBrush = (Brush)FindResource("Ok");
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        t.Tick += (_, _) => { t.Stop(); r.Box.Background = null; r.Box.BorderBrush = Brushes.Transparent; };
+        t.Start();
+    }
+
     private void OnLearnReport(string source, byte[] report)
     {
         var prev = _prevReports.TryGetValue(source, out var pv) ? pv : Array.Empty<byte>(); _prevReports[source] = report;
-        if (_learning is not { } a || _workProfile == null) return;
         var bits = HidButtonMapper.NewlySetBits(prev, report);
         if (bits.Count == 0) return;
         var (idx, mask) = bits[0];
         Dispatcher.Invoke(() =>
         {
-            _workProfile.Bindings.RemoveAll(x => x.Action == a || (x.ByteIndex == idx && x.Mask == mask && x.Source == source));
-            _workProfile.Bindings.Add(new HidButtonBinding(idx, mask, a, source));
-            _workProfile.Verified = true;
-            _learning = null; _learn.Stop();
-            foreach (var act in _bindText.Keys.ToList()) ShowBinding(act);
+            if (_learningRow is { } lr)
+            {
+                foreach (var o in _rows.Where(x => x != lr && x.Learned && x.Idx == idx && x.Mask == mask && x.Source == source)) { o.Idx = -1; ShowRow(o); }
+                lr.Idx = idx; lr.Mask = mask; lr.Source = source; ShowRow(lr); Flash(lr);
+                _learningRow = null; _workProfile!.Verified = true;
+                return;
+            }
+            var hit = _rows.FirstOrDefault(x => x.Learned && x.Idx == idx && x.Mask == mask && x.Source == source);
+            if (hit != null) Flash(hit);
+            else _hidStatus.Text = $"Stlačené nerozpoznané tlačidlo ({source} · bajt {idx} · 0x{mask:X2}). Kliknite pri jeho riadku na „Zistiť“ a stlačte ho znova.";
         });
+    }
+
+    /// <summary>Pri OK: riadky -> mapovanie tlacidiel.</summary>
+    private void ApplyRowsToProfile()
+    {
+        if (_workProfile == null || _rows.Count == 0) return;
+        _workProfile.Bindings = _rows.Where(r => r.Learned && r.Action != DictationAction.None)
+            .Select(r => new HidButtonBinding(r.Idx, r.Mask, r.Action, r.Source, r.Label.Key)).ToList();
     }
 
     private void RunMicTest(ProgressBar pb, TextBlock res)
@@ -463,6 +506,7 @@ public partial class SettingsWindow : Window
         }
         if (_workProfile is { HasButtons: true })
         {
+            ApplyRowsToProfile();
             Result.HidProfiles.RemoveAll(p => p.Name == _workProfile.Name);
             if (_workProfile.Bindings.Count > 0) Result.HidProfiles.Add(_workProfile);
         }

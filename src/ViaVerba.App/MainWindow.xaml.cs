@@ -1064,6 +1064,7 @@ public partial class MainWindow : Window
             case DictationAction.FastForward: BtnFw_Click(this, rs); break;
             case DictationAction.Index: BtnMarker_Click(this, rs); break;
             case DictationAction.Send: BtnSend_Click(this, rs); break;
+            case DictationAction.FinishDictation: BtnStop_Click(this, rs); break;   // ako F3 / Ukončiť diktát
         }
     }
 

@@ -25,6 +25,7 @@ public sealed class HidMultiListener : IDisposable
     public event Action<string>? Error;
     /// <summary>Kolko rozhrani sa podarilo otvorit / kolko ich bolo.</summary>
     public int Opened { get; private set; }
+    public bool IsOpen => _ls.Count > 0;
     public int Total { get; private set; }
 
     public static IReadOnlyList<HidDeviceInfo> ListFor(HidButtonProfile p) =>

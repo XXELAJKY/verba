@@ -1,11 +1,55 @@
 namespace ViaVerba.Hid;
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
-public enum DictationAction { None, Record, Stop, Play, Pause, Rewind, FastForward, InsertMode, NewDictation, Index, Send, F1, F2, F3, F4 }
+public enum DictationAction { None, Record, Stop, Play, Pause, Rewind, FastForward, InsertMode, NewDictation, Index, Send, F1, F2, F3, F4, FinishDictation }
 
 /// <summary>Jedno tlacidlo = bit v HID reporte (index bajtu + maska).</summary>
 /// <summary>Source = rozhranie zariadenia (napr. mi_00), z ktoreho tlacidlo prislo; null = lubovolne (stare nastavenia).</summary>
-public record HidButtonBinding(int ByteIndex, byte Mask, DictationAction Action, string? Source = null);
+public record HidButtonBinding(int ByteIndex, byte Mask, DictationAction Action, string? Source = null, string? Label = null);
+
+/// <summary>Fyzicke tlacidlo na mikrofone (nazov podla RecMic II) a jeho predvolena funkcia.</summary>
+public record HidButtonLabel(string Key, string Title, DictationAction Default)
+{
+    public static IReadOnlyList<HidButtonLabel> RecMic { get; } = new[]
+    {
+        new HidButtonLabel("REC", "REC (nahrávanie)", DictationAction.Record),
+        new HidButtonLabel("STOP", "STOP", DictationAction.Stop),
+        new HidButtonLabel("PLAY", "PLAY (prehrať)", DictationAction.Play),
+        new HidButtonLabel("REW", "REW ◀◀ (späť)", DictationAction.Rewind),
+        new HidButtonLabel("FF", "FF ▶▶ (dopredu)", DictationAction.FastForward),
+        new HidButtonLabel("NEW", "NEW (nový diktát)", DictationAction.NewDictation),
+        new HidButtonLabel("I", "I (index, značka)", DictationAction.Index),
+        new HidButtonLabel("F1", "F1", DictationAction.None),
+        new HidButtonLabel("F2", "F2", DictationAction.None),
+        new HidButtonLabel("F3", "F3", DictationAction.None),
+        new HidButtonLabel("F4", "F4 (ukončiť diktát)", DictationAction.FinishDictation),
+    };
+
+    public static string ActionTitle(DictationAction a) => a switch
+    {
+        DictationAction.None => "— nepriradené —",
+        DictationAction.Record => "Nahrávať",
+        DictationAction.Stop => "Stop",
+        DictationAction.Play => "Prehrať",
+        DictationAction.Pause => "Pauza",
+        DictationAction.Rewind => "Pretočiť späť",
+        DictationAction.FastForward => "Pretočiť dopredu",
+        DictationAction.NewDictation => "Nový diktát",
+        DictationAction.Index => "Index (značka)",
+        DictationAction.Send => "Odoslať",
+        DictationAction.FinishDictation => "Ukončiť diktát",
+        DictationAction.InsertMode => "Vkladanie",
+        _ => a.ToString(),
+    };
+
+    /// <summary>Funkcie ponukane v zozname (ako kategorie v ODMS, no v jednom zozname).</summary>
+    public static IReadOnlyList<DictationAction> Offered { get; } = new[]
+    {
+        DictationAction.None, DictationAction.Record, DictationAction.Stop, DictationAction.Play, DictationAction.Pause,
+        DictationAction.Rewind, DictationAction.FastForward, DictationAction.NewDictation, DictationAction.FinishDictation,
+        DictationAction.Index, DictationAction.Send,
+    };
+}
 
 public record HidButtonEvent(DictationAction Action, bool Pressed);
 
