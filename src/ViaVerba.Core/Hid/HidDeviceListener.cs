@@ -8,6 +8,39 @@ public record HidDeviceInfo(int VendorId, int ProductId, string Name, string Pat
     public string Source => HidSources.KeyOf(Path);
 }
 
+/// <summary>Len cita: vypis popisu HID sprav (report descriptor) zariadenia. Z neho sa vidi, ci ma mikrofon vystupnu spravu pre LED.</summary>
+public static class HidDescriptorDump
+{
+    public static string Describe(HidDeviceInfo info)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"== VID {info.VendorId:X4} PID {info.ProductId:X4}  {info.Source}  {info.Name}");
+        try
+        {
+            var dev = DeviceList.Local.GetHidDevices().FirstOrDefault(d => d.DevicePath == info.Path);
+            if (dev == null) { sb.AppendLine("  zariadenie sa uz nenaslo"); return sb.ToString(); }
+            sb.AppendLine($"  max dlzka sprav: vstup {dev.GetMaxInputReportLength()} B, vystup {dev.GetMaxOutputReportLength()} B, feature {dev.GetMaxFeatureReportLength()} B");
+            var rd = dev.GetReportDescriptor();
+            void Dump(string kind, System.Collections.Generic.IEnumerable<HidSharp.Reports.Report> reps)
+            {
+                foreach (var r in reps)
+                {
+                    sb.AppendLine($"  {kind} id={r.ReportID} dlzka={r.Length} B");
+                    foreach (var di in r.DataItems)
+                    {
+                        var us = string.Join(" ", di.Usages.GetAllValues().Take(12).Select(u => $"{(u >> 16):X4}:{(u & 0xFFFF):X4}"));
+                        sb.AppendLine($"      {(di.IsConstant ? "const" : di.IsVariable ? "var" : "arr")} {di.ElementCount}x{di.ElementBits}b  usage {us}");
+                    }
+                }
+            }
+            Dump("VSTUP", rd.InputReports); Dump("VYSTUP", rd.OutputReports); Dump("FEATURE", rd.FeatureReports);
+            if (!rd.OutputReports.Any()) sb.AppendLine("  (ziadna vystupna sprava: LED sa cez toto rozhranie nastavit neda)");
+        }
+        catch (Exception ex) { sb.AppendLine("  popis sa nepodarilo nacitat: " + ex.Message); }
+        return sb.ToString();
+    }
+}
+
 public static class HidSources
 {
     public static string KeyOf(string path)

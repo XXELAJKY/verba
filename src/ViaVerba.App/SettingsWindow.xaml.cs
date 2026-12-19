@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NAudio.Wave;
+using ViaVerba.Audio;
 using ViaVerba.Hid;
 using ViaVerba.Models;
 using ViaVerba.Odms;
@@ -219,7 +220,7 @@ public partial class SettingsWindow : Window
         _cmbAudio = new ComboBox();
         var devs = AudioEngineService.GetInputDevices();
         foreach (var d in devs) _cmbAudio.Items.Add(d);
-        _cmbAudio.SelectedIndex = Math.Clamp(Result.AudioDeviceIndex, 0, Math.Max(0, devs.Count - 1));
+        _cmbAudio.SelectedIndex = AudioDeviceResolver.Resolve(devs.Select(AudioDeviceResolver.NameOf).ToList(), Result.AudioDeviceName, Result.AudioDeviceIndex).Index;
         h.Children.Add(_cmbAudio);
 
         h.Children.Add(Label("Výstup „Diktafón“ (reproduktor v mikrofóne)"));
@@ -256,8 +257,21 @@ public partial class SettingsWindow : Window
             try { diagBox.Text = string.Join("\n", HidDeviceListener.ListDevices().OrderBy(d => d.VendorId).Select(d => $"VID {d.VendorId:X4}  PID {d.ProductId:X4}  {HidSources.KeyOf(d.Path)}  {d.Name}")); }
             catch (Exception ex) { diagBox.Text = "Nepodarilo sa načítať: " + ex.Message; }
         };
-        diag.Content = diagBox; h.Children.Add(diag);
-        _commit.Add(() => { Result.SelectedMicModel = (string)_cmbModel.SelectedItem; Result.AudioDeviceIndex = Math.Max(0, _cmbAudio.SelectedIndex); });
+        var diagPanel = new StackPanel();
+        var dumpBtn = new Button { Content = "Zobraziť popis správ mikrofónu (LED, tlačidlá)", Style = (Style)FindResource("ToolBtn"), BorderBrush = (Brush)FindResource("Line"), Margin = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Len číta popis HID správ každého rozhrania vybraného mikrofónu; do zariadenia nič nezapisuje." };
+        dumpBtn.Click += (_, _) =>
+        {
+            try
+            {
+                var found = HidMultiListener.ListFor(CurrentProfile());
+                diagBox.Text = found.Count == 0 ? "Mikrofón sa nenašiel." : string.Join("\n", found.Select(HidDescriptorDump.Describe));
+                diagBox.MaxHeight = 320;
+            }
+            catch (Exception ex) { diagBox.Text = "Nepodarilo sa načítať: " + ex.Message; }
+        };
+        diagPanel.Children.Add(dumpBtn); diagPanel.Children.Add(diagBox);
+        diag.Content = diagPanel; h.Children.Add(diag);
+        _commit.Add(() => { Result.SelectedMicModel = (string)_cmbModel.SelectedItem; Result.AudioDeviceIndex = Math.Max(0, _cmbAudio.SelectedIndex); Result.AudioDeviceName = _cmbAudio.SelectedItem is string se ? AudioDeviceResolver.NameOf(se) : null; });
         BuildPedal(h);
     }
 

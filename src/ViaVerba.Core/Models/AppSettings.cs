@@ -113,6 +113,8 @@ public class AppSettings
     public string? LicensedTo { get; set; }
     public int SampleRate { get; set; } = 16000;
     public int AudioDeviceIndex { get; set; }
+    /// <summary>Nazov vstupneho zariadenia (spolahlivejsie nez poradie, ktore sa vo Windows meni).</summary>
+    public string? AudioDeviceName { get; set; }
     public int Channels { get; set; } = 1;
 
     public bool EncryptOnSend { get; set; } = true;

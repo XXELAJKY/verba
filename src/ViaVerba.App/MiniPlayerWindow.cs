@@ -14,6 +14,7 @@ namespace ViaVerba;
 public class MiniPlayerWindow : Window
 {
     public event Action? Rew, Play, Fw, Rec, StopB, Finish, Expand, Output;
+    public string? MicName { get; set; }
     public event Action<double>? SeekTo;   // klik na pas polohy (sekundy)
     private readonly Button _out;
     public event Action<FinishTarget>? TargetChanged;
@@ -157,7 +158,7 @@ public class MiniPlayerWindow : Window
         bool hasSession, bool canDone, string? selected, bool dictaphone, IReadOnlyList<int> marks)
     {
         _out.Content = dictaphone ? "🎙 Diktafón" : "🔈 Reproduktory";
-        _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "");
+        _author.Text = "· " + author + (!hasSession && selected != null ? "  ·  " + selected : "") + (hasSession && !string.IsNullOrEmpty(MicName) ? "  ·  🎙 " + MicName : "");
         _state.Text = recording ? "● Nahrávam" : playing ? "▶ Prehrávam" : hasSession ? (len <= TimeSpan.Zero ? "Pripravené: stlačte ●" : "■ Zastavené") : "Pripravené";
         _state.Foreground = new SolidColorBrush(recording ? Color.FromRgb(0xFF, 0x9B, 0x94) : Color.FromRgb(0x8F, 0xD3, 0xB0));
         if (_note != null && DateTime.Now < _noteUntil && !hasSession) _state.Text = _note;

@@ -263,6 +263,7 @@ public partial class MainWindow : Window
     {
         if (_mini == null) return;
         var len = IsRecording ? _audio.TotalDuration : _audio.Mode is EngineMode.Playing or EngineMode.PausedPlaying ? _audio.TotalDuration : TimeSpan.FromSeconds(Selected?.DurationSeconds ?? 0);
+        _mini.MicName = _micInUse;
         _mini.Sync(S.DefaultAuthor, _audio.CurrentPosition, len, _audio.CurrentLevel,
             _audio.Mode == EngineMode.Recording, _audio.Mode == EngineMode.Playing, S.EffectiveFinishTarget, S.FonsEnabled, TxtFinishTo.Text,
             IsRecording, !IsRecording && Selected != null && _folderKey is not ("work" or "archive" or "trash" or "fons"), Selected?.FileName, S.PlaybackOnDictaphone,
@@ -696,6 +697,18 @@ public partial class MainWindow : Window
         if (_audio.Mode is EngineMode.Recording or EngineMode.Playing) _audio.Pause();
     }
 
+    private string? _micWarned;
+    /// <summary>Vstupny mikrofon podla ulozeneho nazvu; ak sa nenajde, upozorni a pouzije ulozene cislo.</summary>
+    private int InputDeviceIndex()
+    {
+        var names = AudioEngineService.GetInputDevices().Select(AudioDeviceResolver.NameOf).ToList();
+        var (idx, ok) = AudioDeviceResolver.Resolve(names, S.AudioDeviceName, S.AudioDeviceIndex);
+        _micInUse = names.Count > idx ? names[idx] : null;
+        if (!ok && _micWarned != S.AudioDeviceName) { _micWarned = S.AudioDeviceName; Msg($"Mikrofón „{S.AudioDeviceName}“ sa nenašiel, nahráva sa z: {_micInUse}. Skontrolujte Nastavenia → Zvuk."); }
+        return idx;
+    }
+    private string? _micInUse;
+
     private bool _livePending;   // novy diktat zalozeny bez nahravania: zivy prepis sa spusti az pri prvom REC
 
     private void BtnNew_Click(object sender, RoutedEventArgs e) => NewDictation(startRecording: true);
@@ -718,8 +731,8 @@ public partial class MainWindow : Window
         _recording.AddHistory(startRecording ? "Nahrávanie spustené" : "Diktát založený", S.SelectedMicModel);
         try
         {
-            if (startRecording) _audio.BeginSession(path, S.AudioDeviceIndex, S.SampleRate, S.Channels);
-            else _audio.BeginSessionPaused(path, S.AudioDeviceIndex, S.SampleRate, S.Channels);
+            if (startRecording) _audio.BeginSession(path, InputDeviceIndex(), S.SampleRate, S.Channels);
+            else _audio.BeginSessionPaused(path, InputDeviceIndex(), S.SampleRate, S.Channels);
             _storage.SaveMetadata(_recording);
         }
         catch (Exception ex) { _recording = null; MessageBox.Show(this, "Nahrávanie sa nepodarilo spustiť: " + ex.Message, "Via.Verba", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
@@ -860,7 +873,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                _audio.OpenSession(it.FullWavPath, S.AudioDeviceIndex);
+                _audio.OpenSession(it.FullWavPath, InputDeviceIndex());
                 _recording = it;
                 _sessionMode = Ai.DictationMode.Classic;
                 if (_recording.Status != "Rozpracované") _recording.Status = "Rozpracované";

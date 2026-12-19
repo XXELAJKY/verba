@@ -550,3 +550,34 @@ public class Rm4110nPresetTests
         Assert.Contains(ev, e => e.Action == ViaVerba.Hid.DictationAction.FinishDictation && e.Pressed);
     }
 }
+
+public class AudioDeviceResolverTests
+{
+    private static readonly string[] Names = { "Microphone (Realtek)", "Headset (WH-1000XM4)", "Microphone (RM (RecMic))" };
+
+    [Fact]
+    public void Resolve_FindsByName_EvenWhenOrderChanged()
+    {
+        var (i, ok) = ViaVerba.Audio.AudioDeviceResolver.Resolve(Names, "Microphone (RM (RecMic))", 0);
+        Assert.Equal(2, i); Assert.True(ok);
+    }
+
+    [Fact]
+    public void Resolve_TruncatedWaveInName_MatchesByPrefix()
+    {
+        var (i, ok) = ViaVerba.Audio.AudioDeviceResolver.Resolve(Names, "Microphone (RM (RecMic)) extra dlhy nazov", 0);
+        Assert.Equal(2, i); Assert.True(ok);
+    }
+
+    [Fact]
+    public void Resolve_Missing_FallsBackToSavedIndex_AndReportsNotMatched()
+    {
+        var (i, ok) = ViaVerba.Audio.AudioDeviceResolver.Resolve(Names, "Neexistuje", 1);
+        Assert.Equal(1, i); Assert.False(ok);
+        Assert.Equal(0, ViaVerba.Audio.AudioDeviceResolver.Resolve(Names, null, 0).Index);
+        Assert.Equal(2, ViaVerba.Audio.AudioDeviceResolver.Resolve(Names, null, 9).Index);
+    }
+
+    [Fact]
+    public void NameOf_StripsIndexPrefix() => Assert.Equal("Microphone (X)", ViaVerba.Audio.AudioDeviceResolver.NameOf("3: Microphone (X)"));
+}
