@@ -581,3 +581,50 @@ public class AudioDeviceResolverTests
     [Fact]
     public void NameOf_StripsIndexPrefix() => Assert.Equal("Microphone (X)", ViaVerba.Audio.AudioDeviceResolver.NameOf("3: Microphone (X)"));
 }
+
+public class UpdateInfoTests
+{
+    private const string Ok = "{\"version\":\"0.8.14-AI\",\"url\":\"https://github.com/XXELAJKY/verba/releases/download/v0.8.14-AI/ViaVerba-0.8.14-AI-setup.exe\",\"sha256\":\"ABC\"}";
+
+    [Fact]
+    public void Parse_Valid() { var u = ViaVerba.Updates.UpdateInfo.Parse(Ok); Assert.NotNull(u); Assert.Equal("0.8.14-AI", u!.Version); Assert.Equal("abc", u.Sha256); }
+
+    [Theory]
+    [InlineData("{\"version\":\"0.8.14\",\"url\":\"https://evil.example/ViaVerba-setup.exe\"}")]
+    [InlineData("{\"version\":\"0.8.14\",\"url\":\"http://github.com/XXELAJKY/verba/releases/download/v1/a.exe\"}")]
+    [InlineData("{\"version\":\"x\",\"url\":\"https://github.com/XXELAJKY/verba/releases/download/v1/a.exe\"}")]
+    [InlineData("{\"version\":\"0.8.14\",\"url\":\"https://github.com/XXELAJKY/verba/releases/download/v1/a.zip\"}")]
+    [InlineData("nie json")]
+    public void Parse_Rejects(string json) => Assert.Null(ViaVerba.Updates.UpdateInfo.Parse(json));
+
+    [Theory]
+    [InlineData("0.8.13-AI", "0.8.12-AI", true)]
+    [InlineData("0.8.12-AI", "0.8.12-AI", false)]
+    [InlineData("0.8.9", "0.8.12-AI", false)]
+    [InlineData("0.9.0", "0.8.12-AI", true)]
+    [InlineData("1.0", "0.9.9", true)]
+    [InlineData("zle", "0.8.12", false)]
+    public void IsNewer_ComparesNumbers(string offered, string current, bool exp) => Assert.Equal(exp, ViaVerba.Updates.UpdateInfo.IsNewer(offered, current));
+
+    [Fact]
+    public void Sha256_Verifies()
+    {
+        var f = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(f, "abc");
+            Assert.True(ViaVerba.Updates.UpdateInfo.VerifySha256(f, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+            Assert.False(ViaVerba.Updates.UpdateInfo.VerifySha256(f, "00"));
+            Assert.True(ViaVerba.Updates.UpdateInfo.VerifySha256(f, ""));
+        }
+        finally { File.Delete(f); }
+    }
+
+    [Fact]
+    public void InstallerArgs_UsesScopeFromPath()
+    {
+        Assert.Contains("/ALLUSERS", ViaVerba.Updates.UpdateInfo.InstallerArgs(@"C:\Program Files\Via.Verba\ViaVerba.exe"));
+        Assert.Contains("/CURRENTUSER", ViaVerba.Updates.UpdateInfo.InstallerArgs(@"C:\Users\x\AppData\Local\Programs\Via.Verba\ViaVerba.exe"));
+        Assert.Contains("/VVRESTART=1", ViaVerba.Updates.UpdateInfo.InstallerArgs(@"C:\a\ViaVerba.exe"));
+    }
+}

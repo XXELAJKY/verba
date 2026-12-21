@@ -217,7 +217,7 @@
                         <ContextMenu Opened="ItemMenu_Opened">
                             <MenuItem Header="Prehrať" Click="BtnPlay_Click"/>
                             <MenuItem Header="✨ Otvoriť prepis" Click="OpenTranscript_Click"/>
-                            <MenuItem Header="✨ Prepísať cez AI" Click="BtnAiPrepis_Click"/>
+                            <MenuItem x:Name="MiAiPrepis" Header="✨ Prepísať cez AI" Click="BtnAiPrepis_Click"/>
                             <MenuItem Header="Hotové (do zvoleného cieľa)" Click="BtnFinished_Click"/>
                             <MenuItem Header="→ Do prepisu" Click="BtnToPrepis_Click"/>
                             <MenuItem x:Name="MiMoveTo" Header="Presunúť do"><MenuItem Header="…"/></MenuItem>
@@ -306,6 +306,7 @@
             <StatusBarItem><TextBlock x:Name="TxtStAuthor" Text="Autor"/></StatusBarItem><Separator/>
             <StatusBarItem><TextBlock x:Name="TxtStMode" Text="Pripravené"/></StatusBarItem><Separator/>
             <StatusBarItem><TextBlock x:Name="TxtStMsg"/></StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right"><Button x:Name="BtnUpdate" Visibility="Collapsed" Style="{StaticResource ToolBtn}" Margin="0,0,10,0" Padding="8,1" Foreground="#0B6B3A" FontWeight="SemiBold" Click="BtnUpdate_Click"/></StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right"><TextBlock x:Name="TxtVersion" Cursor="Hand" ToolTip="Verzia programu a dátum zostavenia · kliknutím otvoríte Autor" MouseLeftButtonUp="TxtVersion_Click"/></StatusBarItem>
         </StatusBar>
     </Grid>

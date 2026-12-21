@@ -80,6 +80,7 @@ public partial class MainWindow : Window
         _maintTimer.Start();
 
         _ready = true;
+        InitUpdates();
         TxtAuthor.Text = S.DefaultAuthor;
         TxtVersion.Text = AppVersion.Display;
         Title = $"Via.Verba {AppVersion.Pretty}";
@@ -1031,7 +1032,7 @@ public partial class MainWindow : Window
     private void MenuExit_Click(object s, RoutedEventArgs e) => Close();
     private void TxtVersion_Click(object s, MouseButtonEventArgs e) => MenuAuthor_Click(s, e);
 
-    private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow(S.LicensedTo) { Owner = this }.ShowDialog();
+    private void MenuAuthor_Click(object s, RoutedEventArgs e) => new AboutWindow(S.LicensedTo, _updates, S, () => _settingsService.Save(S)) { Owner = this }.ShowDialog();
 
     private void MenuAbout_Click(object s, RoutedEventArgs e) => MessageBox.Show(this,
         "Via.Verba: náhrada za ODMS Dictation. Neskôr karta Diktovanie vo Via.Scripta.\n\n" +

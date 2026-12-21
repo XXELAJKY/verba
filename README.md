@@ -114,3 +114,11 @@ Podľa návrhu `docs/ai-navrh.md` a handoffu Via.Scripta (rovnaké kódy služie
 
 - **0.6.5 = záchranná verzia** (posledná bez AI): vydanie https://github.com/XXELAJKY/verba/releases/tag/v0.6.5, kód vo vetve `zachranna-0.6.5`. Ak by verzia 0.8.x AI nefungovala, vráťte sa k nej.
 - **Od 0.8.0 AI** sa dopĺňa AI. Číslo je v `Directory.Build.props` (`VersionPrefix` 0.8.x, `VersionSuffix` AI); súbory sa volajú napr. `ViaVerba-0.8.0-AI-setup.exe`, v programe sa zobrazuje „v0.8.0 AI“.
+
+## 0.8.13: automatické aktualizácie, AI sa neponúka, keď nie je nastavená
+- **Aktualizácie z GitHubu.** Program po spustení (po 60 s) a potom každé 4 hodiny stiahne súbor `latest.json` z posledného vydania (`releases/latest/download/latest.json`), porovná číslo verzie a ak je novšia, na pozadí stiahne inštalátor a overí jeho SHA-256. V stavovom riadku sa objaví „⬇ Nová verzia … · Nainštalovať“. Po potvrdení sa program zavrie, inštalátor sa spustí ticho (`/SILENT`, pre všetkých alebo len pre aktuálneho používateľa podľa miesta inštalácie) a program sa sám znova spustí. Diktáty a nastavenia ostávajú. Počas diktovania sa neinštaluje.
+- Prenosná verzia (ZIP) sa sama neinštaluje, len upozorní s odkazom na stránku vydaní.
+- Okno Autor → Aktualizácie: tlačidlo „Skontrolovať aktualizácie“ a prepínač automatickej kontroly (`CheckUpdates`). Kontrola len stiahne verejný súbor, nič o používateľovi sa neodosiela. Adresa inštalátora sa prijme len z vydaní tohto repozitára cez HTTPS.
+- Zostavenie (`build.yml`) pridáva k vydaniu `latest.json` (verzia, adresa, SHA-256). Inštalátor má pri tichej aktualizácii (`/VVRESTART=1`) krok, ktorý program znova spustí.
+- Prvú verziu s aktualizáciami (0.8.13) treba nainštalovať ručne, ďalšie si program prinesie sám.
+- **AI sa neponúka, keď nie je nastavená.** Bez overenej služby AI zmizne delená šípka „Nový diktát ▾“, pás AI, „✨ Nastaviť prepis a AI…“, „✨ Prepísať cez AI“ v ponuke, v karte Prepis „✨ Prepísať cez AI ▾“, „Opraviť znova cez AI“ a karta „Opravy AI“ (ostane len pri prepise, ktorý už opravy z AI má). Nastavenia → AI ostávajú, tam sa AI zapína.

@@ -59,5 +59,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Automaticka aktualizacia z programu (/SILENT /VVRESTART=1): po tichej instalacii sa program sam spusti znova ako povodny pouzivatel.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RestartAfterSilent
 
 ; Nastavenia, diktaty a priecinky pouzivatela sa pri odinstalovani NEMAZU (su v Dokumentoch a AppData).
+
+[Code]
+function RestartAfterSilent: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:VVRESTART|0}') = '1');
+end;

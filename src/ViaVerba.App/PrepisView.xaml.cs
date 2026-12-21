@@ -350,8 +350,13 @@ public partial class PrepisView : UserControl
         TxtHint.Visibility = j.Result != null && !Rtb.IsReadOnly && FlowDocHelper.PlainText(Rtb.Document).Trim().Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         BtnReAi.IsEnabled = !j.IsBusy && j.RawText.Length > 0 && _ai.Settings.VerifiedClaude;
         bool manual = j.Choice == SttServices.ManualChoice && j.RawText.Length == 0 && j.Status != TranscriptStatus.Done;
-        BtnAiNow.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
-        BtnReAi.Visibility = manual ? Visibility.Collapsed : Visibility.Visible;
+        bool aiOn = _ai.Settings.AnyAvailable;
+        BtnAiNow.Visibility = manual && aiOn ? Visibility.Visible : Visibility.Collapsed;
+        BtnReAi.Visibility = !manual && _ai.Settings.VerifiedClaude ? Visibility.Visible : Visibility.Collapsed;
+        // karta Opravy AI sa ukaze, len ak je AI nastavena alebo prepis uz ma opravy z AI
+        bool hasChanges = (j.Result?.Changes.Count ?? 0) > 0;
+        TabChanges.Visibility = aiOn || hasChanges ? Visibility.Visible : Visibility.Collapsed;
+        if (TabChanges.Visibility != Visibility.Visible && RightTabs.SelectedItem == TabChanges) RightTabs.SelectedIndex = 1;
     }
 
     // ---------- sablony ----------

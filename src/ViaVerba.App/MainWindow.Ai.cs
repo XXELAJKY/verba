@@ -83,7 +83,11 @@ public partial class MainWindow
             var eff = S.Ai.EffectiveChoice();
             CmbAi.SelectedItem = CmbAi.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == eff);
             AiBar.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            BtnAiSetup.Visibility = choices.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            // AI nenastavena: nikde v ponukach sa o AI nehovori (nastavenia AI ostavaju v Nastaveniach)
+            BtnAiSetup.Visibility = Visibility.Collapsed;
+            bool ai = S.Ai.AnyAvailable || S.Ai.LiveAvailable;
+            BtnNewArrow.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
+            MiAiPrepis.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _aiUi = false; }
         UpdateNewButton();
@@ -181,6 +185,7 @@ public partial class MainWindow
     /// <summary>Ponuka: druh diktátu a pri AI aj služba (synchronizované s pásom AI). Neoverené služby sú sivé.</summary>
     private void BtnNewArrow_Click(object s, RoutedEventArgs e)
     {
+        if (!S.Ai.AnyAvailable && !S.Ai.LiveAvailable) return;
         var m = new ContextMenu { PlacementTarget = BdNewSplit, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         var mode = EffectiveMode;
 

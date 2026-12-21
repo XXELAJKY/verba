@@ -53,6 +53,21 @@ jobs:
           $v = (Get-Item publish/ViaVerba/ViaVerba.exe).VersionInfo.ProductVersion
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Subor verzie pre automaticke aktualizacie (latest.json)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $setup = "publish/ViaVerba-$v-setup.exe"
+          $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $o = [ordered]@{
+            version = $v
+            url = "https://github.com/${{ github.repository }}/releases/download/v$v/ViaVerba-$v-setup.exe"
+            sha256 = $sha
+            notes = "Via.Verba $v"
+          }
+          $o | ConvertTo-Json | Set-Content publish/latest.json -Encoding utf8
+          Get-Content publish/latest.json
+
       - name: Vydanie (vetva build alebo znacka verzie)
         if: github.ref == 'refs/heads/build' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -64,6 +79,8 @@ jobs:
             Via.Verba ${{ steps.ver.outputs.version }} pre Windows x64.
             - ViaVerba-${{ steps.ver.outputs.version }}-setup.exe: instalator (len pre mna / pre vsetkych)
             - ViaVerba-${{ steps.ver.outputs.version }}-win-x64.zip: obycajna verzia bez instalacie
+            - latest.json: subor verzie pre automaticke aktualizacie programu
           files: |
             publish/*.zip
             publish/*-setup.exe
+            publish/latest.json

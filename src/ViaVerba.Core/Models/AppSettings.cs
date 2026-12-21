@@ -115,6 +115,8 @@ public class AppSettings
     public int AudioDeviceIndex { get; set; }
     /// <summary>Nazov vstupneho zariadenia (spolahlivejsie nez poradie, ktore sa vo Windows meni).</summary>
     public string? AudioDeviceName { get; set; }
+    /// <summary>Automaticka kontrola novej verzie na GitHube (po starte a kazde 4 hodiny). Posiela sa len stiahnutie verejneho suboru.</summary>
+    public bool CheckUpdates { get; set; } = true;
     public int Channels { get; set; } = 1;
 
     public bool EncryptOnSend { get; set; } = true;
